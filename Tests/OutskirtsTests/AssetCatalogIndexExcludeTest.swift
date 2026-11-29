@@ -40,4 +40,17 @@ final class AssetCatalogIndexExcludeTest: XCTestCase {
         XCTAssertTrue(configuration.isIndexExcluded(otherGenerated))
         XCTAssertEqual(configuration.indexExclude, configuration.$indexExclude.defaultValue)
     }
+
+    /// A Swift package's scratch path outside the project, which no default glob matches, is left out like `.build`.
+    func testBuildDirectory_excludesItsFilesButTheAnalyzedGeneratedSymbols() {
+        let scratch = FilePath("/tmp/outskirts-scratch")
+        let checkout = scratch.appending("checkouts/Dependency/Sources/Dependency/File.swift")
+        let generated = scratch.appending("out/DerivedSources/GeneratedAssetSymbols.swift")
+
+        XCTAssertFalse(configuration(detectColors: true).isIndexExcluded(checkout))
+        XCTAssertTrue(configuration(detectColors: true).isIndexExcluded(checkout, buildDirectories: [scratch]))
+        XCTAssertFalse(configuration(detectColors: true).isIndexExcluded(generated, buildDirectories: [scratch]))
+        XCTAssertTrue(configuration(detectColors: false).isIndexExcluded(generated, buildDirectories: [scratch]))
+        XCTAssertFalse(configuration(detectColors: true).isIndexExcluded(source, buildDirectories: [scratch]))
+    }
 }

@@ -106,7 +106,7 @@ extension SPMProjectDriver: ProjectDriver {
     static func variantBuild(_ variant: BuildVariant, buildArguments: [String], packagePath: FilePath) -> PackageBuild {
         let (configuredScratchPath, otherArguments) = splitScratchPath(buildArguments)
         let arguments = otherArguments + variant.swiftBuildArguments
-        let base = configuredScratchPath.map { packagePath.pushing(FilePath($0)) } ?? packagePath.appending(".build")
+        let base = scratchPath(configured: configuredScratchPath, packagePath: packagePath)
         let scratchPath = base.appending("outskirts-variants").appending(arguments.joined(separator: "\n").stableHashHex).lexicallyNormalized()
         var build = PackageBuild(variant: variant, arguments: arguments + ["--scratch-path", scratchPath.string], scratchPath: scratchPath)
 
@@ -116,6 +116,71 @@ extension SPMProjectDriver: ProjectDriver {
             build.indexStorePath = indexStorePath
         }
         return build
+    }
+
+    /// The scratch path of a build: the one its arguments configure, relative to the package, else `.build`.
+    static func scratchPath(configured: String?, packagePath: FilePath) -> FilePath {
+        (configured.map { packagePath.pushing(FilePath($0)) } ?? packagePath.appending(".build")).lexicallyNormalized()
+    }
+
+    /// The scratch path holding an index store SwiftPM wrote: the closest directory above it holding the state of a
+    /// SwiftPM workspace, which SwiftPM keeps at the root of the scratch path and Xcode in `SourcePackages`.
+    static func scratchPath(containing indexStorePath: FilePath) -> FilePath? {
+        var directory = indexStorePath.lexicallyNormalized()
+        while true {
+            for candidate in [directory, directory.appending("SourcePackages")] where candidate.appending("workspace-state.json").exists {
+                return candidate
+            }
+            let parent = directory.removingLastComponent()
+            guard parent != directory, !parent.isEmpty else { return nil }
+
+            directory = parent
+        }
+    }
+
+    /// The scratch paths of the builds whose index stores the scan reads. SwiftPM checks out the dependencies and
+    /// generates sources there, wherever the scratch path is, while the default `index_exclude` only leaves out a
+    /// directory named `.build` or ending in `.build`. A configured index store is looked up as written, then through
+    /// its symbolic links. A scratch path holding the package is never left out. Each path
+    /// is given as written and with its symbolic links resolved, as index units may name the files either way. The
+    /// warnings name each index store whose scratch path is unknown, and each scratch path holding the package.
+    func scratchPaths(indexStorePaths: Set<FilePath>) throws -> (paths: Set<FilePath>, warnings: [String]) {
+        var warnings: [String] = []
+        let scratchPaths: Set<FilePath> = if readsVariantIndexStores {
+            try builds().compactMapSet(\.scratchPath)
+        } else if configuration.indexStorePath.isEmpty {
+            [Self.scratchPath(configured: Self.splitScratchPath(configuration.buildArguments).scratchPath, packagePath: pkg.path)]
+        } else {
+            indexStorePaths.sorted { $0.string < $1.string }.compactMapSet { indexStorePath in
+                guard let scratchPath = Self.scratchPath(containing: indexStorePath) ?? Self.resolvingSymlinks(indexStorePath).flatMap(Self.scratchPath(containing:)) else {
+                    warnings.append("Cannot find the SwiftPM scratch path of the index store '\(indexStorePath)': no directory above it holds a 'workspace-state.json'. The sources of the dependencies checked out in a scratch path that is not named '.build' are scanned as the package's own; leave them out with 'index_exclude'.")
+                    return nil
+                }
+
+                return scratchPath
+            }
+        }
+
+        let packagePath = pkg.path.lexicallyNormalized()
+        let paths: Set<FilePath> = scratchPaths.sorted { $0.string < $1.string }.reduce(into: []) { result, scratchPath in
+            guard !packagePath.starts(with: scratchPath) else {
+                warnings.append("The SwiftPM scratch path '\(scratchPath)' holds the package, so the sources of the dependencies checked out there are scanned as the package's own; leave them out with 'index_exclude'.")
+                return
+            }
+
+            result.insert(scratchPath)
+            if let resolved = Self.resolvingSymlinks(scratchPath), resolved != scratchPath {
+                result.insert(resolved)
+            }
+        }
+        return (paths, warnings)
+    }
+
+    private static func resolvingSymlinks(_ path: FilePath) -> FilePath? {
+        guard let resolved = realpath(path.string, nil) else { return nil }
+
+        defer { free(resolved) }
+        return FilePath(String(cString: resolved))
     }
 
     /// The last scratch path of `arguments`, given by `--scratch-path` or its older name `--build-path`, and the other
@@ -182,6 +247,11 @@ extension SPMProjectDriver: ProjectDriver {
         let description = try pkg.load()
 
         let excludedTargets = excludedTargets(of: description)
+        let (scratchPaths, scratchPathWarnings) = try scratchPaths(indexStorePaths: indexStorePaths)
+        for warning in scratchPathWarnings {
+            logger.warn(warning)
+        }
+        logger.debug("Leaving out the scratch paths \(scratchPaths.map(\.string).sorted())")
         warnUnmatchedExcludedTargets(configuration.excludeTargets, targets: description.targets.flatMap { [$0.name, $0.c99name].compactMap(\.self) }, logger: logger)
         let xibPaths = projectFiles(of: .interfaceBuilder, from: description)
         let xcDataModelPaths = projectFiles(of: .xcDataModel, from: description)
@@ -191,6 +261,7 @@ extension SPMProjectDriver: ProjectDriver {
             indexStorePaths: indexStorePaths,
             excludedModules: excludedTargets.mapSet(\.moduleName),
             testModules: Self.testModules(of: description),
+            buildDirectories: scratchPaths,
             scanInputs: ScanInputs(
                 sourceFiles: Set(expectedSourceFiles.values.joined()),
                 resources: xibPaths.union(xcDataModelPaths).union(xcStringsPaths),
@@ -211,7 +282,8 @@ extension SPMProjectDriver: ProjectDriver {
             expectedSourceFiles: expectedSourceFiles,
             coverageTargets: configuration.strictIndexCoverage ? try coverageTargets(of: description.targets.filter { expectedSourceFiles.keys.contains($0.name) }) : [:],
             unreadableUnits: unreadableUnits,
-            indexStorePaths: indexStorePaths
+            indexStorePaths: indexStorePaths,
+            buildDirectories: scratchPaths
         )
     }
 

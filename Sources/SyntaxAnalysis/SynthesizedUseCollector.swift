@@ -15,9 +15,11 @@ public final class SynthesizedUseCollector: SyntaxVisitor {
 
     public private(set) var uses: Set<SynthesizedUse> = []
 
+    private let file: SourceFile
     private let sourceLocationBuilder: SourceLocationBuilder
 
-    init(sourceLocationBuilder: SourceLocationBuilder) {
+    init(file: SourceFile, sourceLocationBuilder: SourceLocationBuilder) {
+        self.file = file
         self.sourceLocationBuilder = sourceLocationBuilder
         super.init(viewMode: .sourceAccurate)
     }
@@ -28,7 +30,7 @@ public final class SynthesizedUseCollector: SyntaxVisitor {
         locationConverter: SourceLocationConverter
     ) -> Set<SynthesizedUse> {
         let builder = SourceLocationBuilder(file: file, locationConverter: locationConverter)
-        let collector = SynthesizedUseCollector(sourceLocationBuilder: builder)
+        let collector = SynthesizedUseCollector(file: file, sourceLocationBuilder: builder)
         collector.walk(syntax)
         return collector.uses
     }
@@ -139,7 +141,7 @@ public final class SynthesizedUseCollector: SyntaxVisitor {
                         guard binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == name else { continue }
 
                         if let type = binding.typeAnnotation?.type {
-                            uses.insert(SynthesizedUse(kind: kind, typeName: type.trimmedDescription))
+                            uses.insert(SynthesizedUse(kind: kind, typeName: type.trimmedDescription, file: file))
                         } else if let value = binding.initializer?.value {
                             collect(value, kind: kind, depth: depth + 1)
                         }
@@ -148,7 +150,7 @@ public final class SynthesizedUseCollector: SyntaxVisitor {
                 }
             } else if let parameters = parameterClause(of: ancestor) {
                 for parameter in parameters where (parameter.secondName ?? parameter.firstName).text == name {
-                    uses.insert(SynthesizedUse(kind: kind, typeName: parameter.type.trimmedDescription))
+                    uses.insert(SynthesizedUse(kind: kind, typeName: parameter.type.trimmedDescription, file: file))
                     return
                 }
             }

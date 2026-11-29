@@ -4,7 +4,8 @@ import Shared
 
 /// Retains the stored properties of types whose values are described through reflection (`print`,
 /// `String(describing:)`, string interpolation, `dump`, ...), which read them without any reference in the index
-/// store. Opt-in through `retain_synthesized_uses`.
+/// store. Opt-in through `retain_synthesized_uses`. With `report_test_only`, the properties that only test files describe
+/// are retained for the tests only, so that they can still be reported as test-only.
 final class SynthesizedUseRetainer: SourceGraphMutator {
     private static let descriptionProtocols: Set = [
         "CustomStringConvertible", "CustomDebugStringConvertible", "TextOutputStreamable", "CustomReflectable",
@@ -24,6 +25,9 @@ final class SynthesizedUseRetainer: SourceGraphMutator {
         let kind: SynthesizedUse.Kind
     }
 
+    private static let reason = "retain_synthesized_uses, described through reflection"
+    private static let testsOnlyReason = reason + " only in test files, so the app does not use it through this retention"
+
     required init(graph: SourceGraph, configuration: Configuration, swiftVersion _: SwiftVersion) {
         self.graph = graph
         self.configuration = configuration
@@ -39,24 +43,36 @@ final class SynthesizedUseRetainer: SourceGraphMutator {
             by: \.location
         )
 
-        for use in uses {
-            if let location = use.location {
-                for reference in referencesByLocation[location, default: []] {
-                    for type in types(of: reference) {
-                        retainProperties(of: type, kind: use.kind)
-                    }
-                }
-            }
+        // The uses of the app come first: a type they describe is fully retained before the tests describe it.
+        let testUses: Set<SynthesizedUse> = configuration.reportTestOnly ? uses.filter(\.file.isTestFile) : []
+        let appUses = uses.subtracting(testUses)
 
-            if let typeName = use.typeName {
-                for type in typesByName[typeName, default: []] {
-                    retainProperties(of: type, kind: use.kind)
+        for (uses, forTestsOnly) in [(appUses, false), (testUses, true)] {
+            for use in uses {
+                for type in describedTypes(of: use, referencesByLocation: referencesByLocation) {
+                    retainProperties(of: type, kind: use.kind, forTestsOnly: forTestsOnly)
                 }
             }
         }
     }
 
     // MARK: - Private
+
+    private func describedTypes(of use: SynthesizedUse, referencesByLocation: [Location: [Reference]]) -> [Declaration] {
+        var types: [Declaration] = []
+
+        if let location = use.location {
+            for reference in referencesByLocation[location, default: []] {
+                types.append(contentsOf: self.types(of: reference))
+            }
+        }
+
+        if let typeName = use.typeName {
+            types.append(contentsOf: typesByName[typeName, default: []])
+        }
+
+        return types
+    }
 
     private func types(of reference: Reference) -> [Declaration] {
         guard let declaration = graph.declaration(withUsr: reference.usr) else { return [] }
@@ -73,19 +89,26 @@ final class SynthesizedUseRetainer: SourceGraphMutator {
         }
     }
 
-    private func retainProperties(of type: Declaration, kind: SynthesizedUse.Kind) {
+    private func retainProperties(of type: Declaration, kind: SynthesizedUse.Kind, forTestsOnly: Bool) {
         guard type.kind == .struct || (kind == .dump && type.kind == .class),
               retainedTypes.insert(RetainedType(declaration: type, kind: kind)).inserted,
               !providesCustomDescription(type, kind: kind)
         else { return }
 
         for property in type.declarations where property.kind == .varInstance && isStored(property) {
-            graph.markRetained(property, reason: RetentionReason(Self.self, "retain_synthesized_uses, described through reflection"))
+            if forTestsOnly {
+                // Only tests describe it: the full walk keeps it, the walk from the app does not start from it.
+                if !graph.isRetained(property) {
+                    graph.markRetainedForTestsOnly(property, reason: RetentionReason(Self.self, Self.testsOnlyReason))
+                }
+            } else {
+                graph.markRetained(property, reason: RetentionReason(Self.self, Self.reason))
+            }
 
             // Reflection describes stored values recursively.
             if let declaredType = property.declaredType {
                 for nestedType in typesByName[SynthesizedUse.baseTypeName(declaredType), default: []] {
-                    retainProperties(of: nestedType, kind: kind)
+                    retainProperties(of: nestedType, kind: kind, forTestsOnly: forTestsOnly)
                 }
             }
         }

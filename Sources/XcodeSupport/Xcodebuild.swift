@@ -94,14 +94,14 @@ public final class Xcodebuild {
 
         // xcodebuild may print notes before the JSON array.
         guard let start = output.firstIndex(of: "["), let data = output[start...].data(using: .utf8) else {
-            throw PeripheryError.usageError("Cannot read the build settings printed by 'xcodebuild -showBuildSettings'.")
+            throw PeripheryError.unreadableBuildSettings(detail: nil)
         }
 
         let entries: [Entry]
         do {
             entries = try JSONDecoder().decode([Entry].self, from: data)
         } catch {
-            throw PeripheryError.usageError("Cannot read the build settings printed by 'xcodebuild -showBuildSettings': \(error.localizedDescription)")
+            throw PeripheryError.unreadableBuildSettings(detail: error.localizedDescription)
         }
         return entries.reduce(into: [:]) { result, entry in
             result[entry.target, default: []].formUnion(sdks(of: entry.buildSettings))

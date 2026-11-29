@@ -34,8 +34,14 @@ final class GeneratedStringSymbolsIndexer {
         logger.debug("Read \(keysByUsr.count) generated localized string symbols from \(files.count) files")
 
         let unresolvedSymbols: [(usr: String, module: String)] = graph.withLock { graph in
-            for (usr, keys) in keysByUsr where !graph.references(to: usr).isEmpty {
+            for (usr, keys) in keysByUsr {
+                let references = graph.references(to: usr)
+                guard !references.isEmpty else { continue }
+
                 graph.addUsedLocalizedStringKeys(keys)
+                if references.contains(where: { !$0.location.file.isTestFile }) {
+                    graph.addLocalizedStringKeysOutsideTestFiles(keys)
+                }
             }
 
             return graph.allReferencesByUsr.keys.sorted().compactMap { usr in

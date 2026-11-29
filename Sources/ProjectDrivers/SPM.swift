@@ -89,19 +89,51 @@ public enum SPM {
         /// - Native backend: `<scratch>/<triple>/<configuration>/index/store`, i.e. `<binPath>/index/store`.
         /// - `swiftbuild` backend (default since Swift 6.4): `<scratch>/out/v5`, where `<binPath>` is
         ///   `<scratch>/out/Products/<Configuration>`, i.e. `<binPath>/../..`.
+        ///
+        /// The `swiftbuild` store is shared by every configuration and only debug builds write to it, even with
+        /// `--enable-index-store`, so it is only read for a debug build: for another configuration it describes the
+        /// debug build. The native store of a configuration holds only that configuration, e.g. a release build
+        /// made with `--enable-index-store`.
         public func indexStorePath(additionalArguments: [String]) throws -> FilePath {
             let binPath = try binPath(additionalArguments: additionalArguments)
-            let candidates = [
-                binPath.appending("index/store"),
-                binPath.appending("../.."),
-            ].map { $0.lexicallyNormalized() }
+            let configuration = Self.buildConfiguration(in: additionalArguments)
+            let configurationStore = binPath.appending("index/store").lexicallyNormalized()
+            let sharedStore = binPath.appending("../..").lexicallyNormalized()
+            let candidates = configuration == "debug" ? [configurationStore, sharedStore] : [configurationStore]
 
             if let store = candidates.first(where: { $0.appending("v5").exists }) {
                 logger.contextualized(with: "spm:package").debug("Using index store at \(store)")
                 return store
             }
 
+            guard configuration == "debug" else {
+                throw PeripheryError.spmConfigurationNotIndexed(configuration: configuration, tried: candidates.map(\.string))
+            }
+
             throw PeripheryError.spmIndexStoreNotFound(tried: candidates.map(\.string))
+        }
+
+        /// The configuration `swift build` builds with `arguments`: the last `-c` or `--configuration`, else debug.
+        /// An argument forwarded to the compiler or the linker never selects it.
+        static func buildConfiguration(in arguments: [String]) -> String {
+            let options: Set = ["-c", "--configuration"]
+            var configuration = "debug"
+            var index = arguments.startIndex
+
+            while index < arguments.endIndex {
+                let argument = arguments[index]
+                index += 1
+
+                if BuildVariantResolver.forwardingOptions.contains(argument) {
+                    index += 1
+                } else if let separator = argument.firstIndex(of: "="), options.contains(String(argument[..<separator])) {
+                    configuration = String(argument[argument.index(after: separator)...])
+                } else if options.contains(argument), index < arguments.endIndex {
+                    configuration = arguments[index]
+                    index += 1
+                }
+            }
+            return configuration.lowercased()
         }
 
         public func load() throws -> PackageDescription {

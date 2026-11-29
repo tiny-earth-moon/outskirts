@@ -41,27 +41,31 @@ Recent releases, newest first:
 - 3.x releases only add: every new behaviour is opt-in, and defaults change in 4.0 only.
 - The Periphery 3.8 command line, configuration keys, comment commands, output formats and exit codes keep working throughout 3.x.
 - A deprecated option warns for at least one minor release before it is removed, and removal waits for a major release.
-- 4.0 is planned with a migration command for the configuration and baselines. After it ships, 3.x gets toolchain and crash fixes for at least three months, longer if usage calls for it.
+- The command that migrates the configuration and baselines is planned for a 3.x release, before 4.0. After 4.0 ships, 3.x is planned to stay on a maintenance branch with toolchain and crash fixes for at least three months, longer if usage calls for it.
 
 ## Next
 
-In order, each one opt-in:
+In order, each one opt-in (planned, and may change):
 
 - **Act on results**: `fix` covers unused String Catalog keys since 3.23.0; unused imports and redundant `public` follow once every variant is scanned.
 - **Every variant**: available as a preview since 3.28.0, see [Every variant (4.0 preview)](troubleshooting.md#every-variant-40-preview). It scans the union of platform and configuration variants as an opt-in, the prerequisite for removing unused imports and declarations with `fix`.
+- **New formats, opt-in in 3.x**: exit codes v2 (`--exit-codes v2`), a distinct `json-v2` format with relative paths, baseline v3 with a `baseline migrate` command, and configuration v2. The migration of baselines is planned for a 3.x release before 4.0.
+- **Notice release**: one last 3.x minor planned to carry deprecation warnings (shown even with `--quiet`) and a call for feedback on `every_variant`.
 - Opt-in analysis of enum cases only matched in patterns and never constructed.
 - Prebuilt binaries beyond macOS 27.
 
 ## Toward 4.0
 
-The 4.0 theme: what ships on any platform or configuration is used; everything else is reported with a stable id and can be removed safely. No date is set, and the list may change with feedback. These changes are breaking and are planned to ship together:
+The 4.0 theme: what ships on any platform or configuration is used; everything else is reported with a stable id and can be removed safely. No date is set, and the list may change with feedback. 4.0 is planned no earlier than one full minor release after the notice release and the feedback it gathers. Envisaged for 4.0:
 
-- Scanning every variant becomes the default and replaces name-based retention.
-- Configuration v2: schema, strict validation and per-module overrides.
-- Output v2: stable rule-aware ids, relative paths and baseline v2.
-- Distinct, documented exit codes for findings and failures.
-- Cleanup: drop the hidden `--no-color` flag and the Bazel shims, and a quieter `--index-store-path` mode.
-- A support policy for Xcode, Swift and Linux, enforced by CI.
-- `fix` removes unused declarations once every variant is scanned.
+- `every_variant` on by default, scanning Debug only; Release on request. For Swift packages, retention by platform name stays until the platforms of the manifest are built.
+- Distinct, documented exit codes for results and for failures.
+- Baseline v3 for new files; older baselines are still read.
+- Swift 6.2 as the minimum toolchain.
+- Cleanup: remove `external_encodable_protocols`, the hidden `--no-color` flag and the Bazel shims, and a quieter index store mode.
+
+Planned to stay unchanged in 4.0: the `json` format and the paths of the existing formats (the distinct `json-v2` format arrives in 3.x as an opt-in), and the CI fingerprints (SARIF, GitLab, Code Climate); a stable `id` field is added.
+
+After 4.0, `fix` of unused declarations is planned as an opt-in in a 4.x release (4.1), with a mandatory verification rebuild.
 
 Ideas and requests are welcome as [issues](https://github.com/tiny-earth-moon/outskirts/issues).

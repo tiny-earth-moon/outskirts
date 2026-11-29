@@ -13,6 +13,7 @@ final class SourceFileCollectorStoreTest: FixtureSourceGraphTestCase {
         excludeTargets: [String] = [],
         excludedModules: Set<String> = [],
         testModules: Set<String> = [],
+        buildDirectories: Set<FilePath> = [],
         indexExclude: [String] = []
     ) throws -> (sourceFiles: [SourceFile: [IndexUnit]], unreadableUnits: [String]) {
         let configuration = Configuration()
@@ -23,6 +24,7 @@ final class SourceFileCollectorStoreTest: FixtureSourceGraphTestCase {
             indexStorePaths: Self.plan.indexStorePaths,
             excludedModules: excludedModules,
             testModules: testModules,
+            buildDirectories: buildDirectories,
             scanInputs: ScanInputs(sourceFiles: nil, resources: []),
             logger: Self.logger.contextualized(with: "test"),
             configuration: configuration
@@ -59,6 +61,21 @@ final class SourceFileCollectorStoreTest: FixtureSourceGraphTestCase {
 
         XCTAssertTrue(Set(collected.sourceFiles.keys.map(\.path)).isDisjoint(with: excluded))
         XCTAssertEqual(collected.sourceFiles.count, all.count - excluded.count)
+    }
+
+    /// A dependency checked out in a scratch path that the default `index_exclude` does not match, such as one outside
+    /// the package, is not the package's own code.
+    func testFilesInABuildDirectory_areDroppedFromTheSourceFiles() throws {
+        let all = try collect().sourceFiles
+        let excluded = files(ofModule: "UnusedImportFixtureA", in: all)
+        let directory = try XCTUnwrap(excluded.first).removingLastComponent()
+        XCTAssertFalse(excluded.isEmpty)
+
+        let collected = try collect(buildDirectories: [directory])
+        let collectedPaths = Set(collected.sourceFiles.keys.map(\.path))
+
+        XCTAssertTrue(collectedPaths.allSatisfy { !$0.starts(with: directory) })
+        XCTAssertEqual(collectedPaths, Set(all.keys.map(\.path)).filter { !$0.starts(with: directory) })
     }
 
     func testFilesOfTheTestModules_areMarkedAsTestFiles() throws {

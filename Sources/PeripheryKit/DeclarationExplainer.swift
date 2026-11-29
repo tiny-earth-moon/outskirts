@@ -116,7 +116,25 @@ public struct DeclarationExplainer {
             lines.append("    \(index + 1). \(describe(link.declaration)): \(describe(link.predecessor, of: link.declaration))")
         }
 
+        // The shortest chain may reach a member retained for the tests through another reference, an assignment.
+        if graph.testOnlyEntries[declaration] != nil, graph.retainedForTestsOnly.contains(declaration),
+           !isRetention(chain.last?.predecessor)
+        {
+            lines.append("  retained for the tests only: \(retentionReasons(of: declaration))")
+        }
+
         return lines.joined(separator: "\n")
+    }
+
+    private func isRetention(_ predecessor: UsePredecessor?) -> Bool {
+        switch predecessor {
+        case .retained:
+            true
+        case let .reference(reference, _):
+            reference.kind == .retained
+        default:
+            false
+        }
     }
 
     private func unusedExplanation(of declaration: Declaration, heading: String) -> String {

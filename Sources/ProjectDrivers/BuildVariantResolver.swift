@@ -59,11 +59,11 @@ struct BuildVariantResolver {
         _ = try explicitPlatforms()
         _ = try conditionSets()
 
-        if let configurationName = configuration.variantConfigurations.first(where: { $0.trimmingCharacters(in: .whitespaces).isEmpty }) {
+        if let configurationName = Self.entries(configuration.variantConfigurations).first(where: { $0.trimmingCharacters(in: .whitespaces).isEmpty }) {
             throw PeripheryError.usageError("'variant_configurations' contains an empty configuration name '\(configurationName)'.")
         }
 
-        if let triple = configuration.variantTriples.first(where: { $0.isEmpty || $0.contains(where: \.isWhitespace) }) {
+        if let triple = Self.entries(configuration.variantTriples).first(where: { $0.isEmpty || $0.contains(where: \.isWhitespace) }) {
             throw PeripheryError.usageError("'variant_triples' contains an invalid target triple '\(triple)'.")
         }
     }
@@ -105,11 +105,14 @@ struct BuildVariantResolver {
     ///     target name.
     ///   - projectTargetSDKs: the SDK names each scanned target supports, by target name, which the schemes of unknown
     ///     targets build.
+    ///   - testTargets: the names of the test targets, whose unknown platforms are not warned about when the other
+    ///     targets support some: they build for those platforms.
     ///   - projectConfigurations: the build configurations of the project, which `all` stands for.
     func xcodeVariants(
         schemes: [String],
         schemeTargetSDKs: [String: [String: Set<String>]],
         projectTargetSDKs: [String: Set<String>],
+        testTargets: Set<String>,
         projectConfigurations: [String]
     ) throws -> Resolution {
         guard configuration.everyVariant else { return Resolution(variants: [], warnings: []) }
@@ -125,8 +128,11 @@ struct BuildVariantResolver {
             let detected = Self.detectedPlatforms(targetSDKs: builtTargetSDKs)
             platforms = detected.platforms
 
-            let unknownWarning = detected.unknownTargets.isEmpty ? nil :
-                "every_variant cannot tell the platforms of \(detected.unknownTargets.joined(separator: ", ")) from the project " +
+            // A test target often leaves its platform to its host app, and `xcodebuild -showBuildSettings` does not
+            // list it to resolve it: it builds for the platforms of the other targets.
+            let unknownTargets = platforms.isEmpty ? detected.unknownTargets : detected.unknownTargets.filter { !testTargets.contains($0) }
+            let unknownWarning = unknownTargets.isEmpty ? nil :
+                "every_variant cannot tell the platforms of \(unknownTargets.joined(separator: ", ")) from the project " +
                 "(SDK unknown or set by an .xcconfig file): list the platforms to build with 'variant_platforms'."
             guard !platforms.isEmpty else {
                 let message = "every_variant found no platform supported by the targets: list the platforms to build with " +
@@ -197,7 +203,7 @@ struct BuildVariantResolver {
 
         try validate()
 
-        let triples = Self.unique(configuration.variantTriples)
+        let triples = Self.unique(Self.entries(configuration.variantTriples))
         let platforms: [BuildVariant.Platform] = triples.isEmpty ? [.host] : triples.map { .triple($0) }
         let configurations = try swiftPackageConfigurations()
         return try Resolution(variants: variants(platforms: platforms, configurations: configurations), warnings: [])
@@ -216,7 +222,7 @@ struct BuildVariantResolver {
     }
 
     private func explicitPlatforms() throws -> [BuildVariant.Platform] {
-        let platforms = try configuration.variantPlatforms.map { name in
+        let platforms = try Self.entries(configuration.variantPlatforms).map { name in
             guard let platform = BuildVariant.Platform(name: name) else {
                 throw PeripheryError.usageError(
                     "'variant_platforms' contains an unknown platform '\(name)'. " +
@@ -246,25 +252,25 @@ struct BuildVariantResolver {
     }
 
     private func xcodeConfigurations(projectConfigurations: [String]) throws -> [String] {
-        let requested = Self.unique(configuration.variantConfigurations)
+        let requested = Self.unique(Self.entries(configuration.variantConfigurations))
         guard !requested.isEmpty else { return ["Debug"] }
         guard requested.contains(where: { $0.lowercased() == "all" }) else { return requested }
 
         let all = Self.unique(projectConfigurations)
         guard !all.isEmpty else {
-            throw PeripheryError.usageError("'variant_configurations' is 'all', but the project lists no build configuration: list the configurations to build.")
+            throw PeripheryError.variantConfigurationsAllWithoutProjectConfigurations
         }
 
         return all
     }
 
     private func swiftPackageConfigurations() throws -> [String] {
-        let requested = Self.unique(configuration.variantConfigurations.map { $0.lowercased() })
+        let requested = Self.unique(Self.entries(configuration.variantConfigurations).map { $0.lowercased() })
         guard !requested.isEmpty else { return ["debug"] }
         guard !requested.contains("all") else { return ["debug", "release"] }
 
         if let name = requested.first(where: { $0 != "debug" && $0 != "release" }) {
-            throw PeripheryError.usageError("'variant_configurations' contains '\(name)', but a Swift package builds only the 'debug' and 'release' configurations.")
+            throw PeripheryError.usageError("'variant_configurations' contains '\(name)', but a Swift package builds only the 'debug' and 'release' configurations. Allowed values, in any case: debug, release, all.")
         }
         return requested
     }
@@ -323,6 +329,12 @@ struct BuildVariantResolver {
             }
         }
         return nil
+    }
+
+    /// The entries of a list setting, each value also split at its commas, so that `Debug,Release` reads as
+    /// `Debug` and `Release`; surrounding whitespace is trimmed.
+    static func entries(_ values: [String]) -> [String] {
+        values.flatMap { $0.split(separator: ",", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) } }
     }
 
     private static func isConditionName(_ name: String) -> Bool {

@@ -26,6 +26,7 @@ public enum PeripheryError: Error, LocalizedError, CustomStringConvertible {
     case indexStoreNotFound(derivedDataPath: String)
     case indexStoreNotFoundAfterSkippedBuild(tried: [String])
     case spmIndexStoreNotFound(tried: [String])
+    case spmConfigurationNotIndexed(configuration: String, tried: [String])
     case changeCurrentDirectoryFailed(FilePath)
     case noIndexedSourceFiles(fileCount: Int, indexStorePaths: [String])
     case outdatedIndexData(message: String)
@@ -40,6 +41,8 @@ public enum PeripheryError: Error, LocalizedError, CustomStringConvertible {
     case variantBuildFailed(variant: String, scheme: String, underlying: Error)
     case variantIndexStoreNotFound(variant: String, derivedDataPath: String)
     case packageVariantBuildFailed(variant: String, underlying: Error)
+    case unreadableBuildSettings(detail: String?)
+    case variantConfigurationsAllWithoutProjectConfigurations
 
     public var errorDescription: String? {
         switch self {
@@ -100,6 +103,13 @@ public enum PeripheryError: Error, LocalizedError, CustomStringConvertible {
         case let .spmIndexStoreNotFound(tried):
             let paths = tried.map { "\n  - \($0)" }.joined()
             return "Failed to locate the SwiftPM index store. Looked for a 'v5' directory in:\(paths)\nBuild the package first (e.g. 'swift build --build-tests'), or pass the location of the index store with '--index-store-path'."
+        case let .spmConfigurationNotIndexed(configuration, tried):
+            let paths = tried.map { "\n  - \($0)" }.joined()
+            return "No index store of the '\(configuration)' configuration. Looked for a 'v5' directory in:\(paths)\n" +
+                "SwiftPM indexes only debug builds: the 'swiftbuild' build system keeps one index store for every configuration, " +
+                "written by debug builds only, so reading it would scan the debug build instead. To scan the '\(configuration)' configuration, " +
+                "remove '-c \(configuration)' from the build arguments and pass '--every-variant --variant-configurations \(configuration)', " +
+                "which builds it with an index store of its own, or pass the index store of a '\(configuration)' build with '--index-store-path'."
         case let .changeCurrentDirectoryFailed(path):
             return "Failed to change current directory to: \(path)"
         case let .noIndexedSourceFiles(fileCount, indexStorePaths):
@@ -137,6 +147,33 @@ public enum PeripheryError: Error, LocalizedError, CustomStringConvertible {
                 "(e.g. 'swift sdk install') or leave the triple out with 'variant_triples'."
             return variantFailure("Cannot build the variant '\(variant)' of the package", underlying: underlying,
                                   missingToolchainMarkers: Self.missingSwiftSDKMarkers, advice: advice)
+        case let .unreadableBuildSettings(detail):
+            let message = "Cannot read the build settings printed by 'xcodebuild -showBuildSettings'"
+            return detail.map { "\(message): \($0)" } ?? "\(message)."
+        case .variantConfigurationsAllWithoutProjectConfigurations:
+            return "'variant_configurations' is 'all', but the project lists no build configuration: list the configurations to build."
+        }
+    }
+
+    /// The class of the failure, which gives its exit status with `--exit-codes v2`. No `default`: a new case must be
+    /// classified here.
+    public var failureClass: FailureClass {
+        switch self {
+        case .foundIssues, .staleBaselineEntries:
+            .findings
+        case .usageError, .removedBazelOption, .pathDoesNotExist, .changeCurrentDirectoryFailed,
+             .derivedDataPathNotFound, .derivedDataPathNotADirectory:
+            .configuration
+        case .shellCommandFailed, .shellCommandKilled, .executableNotFound, .notInGitWorkTree, .unknownGitRef,
+             .underlyingError, .invalidScheme, .sourceGraphIntegrityError, .guidedSetupError, .updateCheckError,
+             .xcodebuildNotConfigured, .projectNotFound, .packageError, .swiftVersionParseError,
+             .swiftVersionUnsupportedError, .jsonDeserializationError, .indexStoreNotFound,
+             .indexStoreNotFoundAfterSkippedBuild, .spmIndexStoreNotFound, .spmConfigurationNotIndexed,
+             .noIndexedSourceFiles, .outdatedIndexData, .unreadableIndexUnits, .incompleteIndexCoverage,
+             .emptyIndexStore, .derivedDataIndexStoreNotFound, .indexBuiltFromNotInGitWorkTree,
+             .indexBuiltFromUnknownRevision, .variantBuildFailed, .variantIndexStoreNotFound,
+             .packageVariantBuildFailed, .unreadableBuildSettings, .variantConfigurationsAllWithoutProjectConfigurations:
+            .project
         }
     }
 

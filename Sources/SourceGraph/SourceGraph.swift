@@ -43,26 +43,32 @@ public final class SourceGraph {
     public private(set) var platformConditionalNamesByFile: [SourceFile: Set<String>] = [:]
     /// With `report_test_only`, the names written in any `#if` clause of a file outside the test targets.
     public internal(set) var conditionalCompilationNames: Set<String> = []
-    public private(set) var usedLocalizedStringKeys: Set<String> = []
+    public internal(set) var usedLocalizedStringKeys: Set<String> = []
     /// Literals passed as `Dictionary` keys or `Set` elements, keys only when `declaresHashableLocalizedType`.
-    public private(set) var hashableKeyedLocalizedStringKeys: Set<String> = []
+    public internal(set) var hashableKeyedLocalizedStringKeys: Set<String> = []
     public private(set) var declaresHashableLocalizedType = false
     /// Literal prefixes of keys built at runtime and looked up in the calling module's bundle, by module.
-    public private(set) var runtimeLocalizedStringKeyPrefixesByModule: [String: Set<String>] = [:]
+    public internal(set) var runtimeLocalizedStringKeyPrefixesByModule: [String: Set<String>] = [:]
     /// Literal prefixes of keys built at runtime and looked up in an unknown bundle.
-    public private(set) var runtimeLocalizedStringKeyPrefixes: Set<String> = []
+    public internal(set) var runtimeLocalizedStringKeyPrefixes: Set<String> = []
     /// Call sites of keys built at runtime without a literal prefix, whose catalogue keys cannot be determined.
     public private(set) var unprefixedRuntimeLocalizedStringKeyLocations: Set<Location> = []
     /// String literals without interpolation of the Swift sources, by file: the candidate keys of the lookups of
     /// keys built at runtime without a literal prefix in the same file.
     public private(set) var localizedStringKeyCandidateLiteralsByFile: [SourceFile: Set<String>] = [:]
+    /// The part of the String Catalog key facts above that files outside the test targets give, read with
+    /// `report_test_only`.
+    public internal(set) var localizedStringKeyUsesOutsideTestFiles = LocalizedStringKeyUses()
     public private(set) var synthesizedUses: Set<SynthesizedUse> = []
     /// Locations of the property components of key paths that are not the argument of a `keyPath:` subscript.
     public private(set) var keyPathComponentLocations: Set<Location> = []
     public private(set) var unusedAssetCatalogSymbols: [Declaration: AssetCatalogSymbol] = [:]
     /// Strings that may name an asset catalog resource, from string literals, Interface Builder files and
-    /// build settings.
+    /// build settings. With `report_test_only`, the string literals of test files are in
+    /// `assetCatalogNameReferencesInTestFiles` instead.
     public private(set) var assetCatalogNameReferences: Set<String> = []
+    /// With `report_test_only`, the string literals of test files that may name an asset catalog resource.
+    public internal(set) var assetCatalogNameReferencesInTestFiles: Set<String> = []
     /// Swift expressions that name a Metal function.
     public private(set) var metalFunctionNameReferences: Set<MetalFunctionNameReference> = []
     /// Swift calls that create a Metal library at run time (from source, a file, data or a binary archive).
@@ -384,26 +390,8 @@ public final class SourceGraph {
         _ = assetReferences.insert(assetReference)
     }
 
-    public func addHashableKeyedLocalizedStringKeys(_ keys: Set<String>) {
-        hashableKeyedLocalizedStringKeys.formUnion(keys)
-    }
-
     public func markHashableLocalizedTypeDeclared() {
         declaresHashableLocalizedType = true
-    }
-
-    public func addUsedLocalizedStringKeys(_ keys: Set<String>) {
-        usedLocalizedStringKeys.formUnion(keys)
-    }
-
-    public func addRuntimeLocalizedStringKeyPrefixes(_ prefixes: Set<String>, modules: Set<String>) {
-        for module in modules {
-            runtimeLocalizedStringKeyPrefixesByModule[module, default: []].formUnion(prefixes)
-        }
-    }
-
-    public func addRuntimeLocalizedStringKeyPrefixes(_ prefixes: Set<String>) {
-        runtimeLocalizedStringKeyPrefixes.formUnion(prefixes)
     }
 
     public func addUnprefixedRuntimeLocalizedStringKeyLocations(_ locations: Set<Location>) {

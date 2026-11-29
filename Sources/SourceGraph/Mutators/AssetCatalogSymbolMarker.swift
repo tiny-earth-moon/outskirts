@@ -31,7 +31,7 @@ final class AssetCatalogSymbolMarker: SourceGraphMutator {
                 continue
             }
 
-            let resource = declarations.first { $0.parent?.name == asset.kind.resourceTypeName } ?? declarations[0]
+            let resource = asset.resource
 
             for declaration in declarations where declaration != resource {
                 graph.markIgnored(declaration)

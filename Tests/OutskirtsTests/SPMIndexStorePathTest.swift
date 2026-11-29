@@ -70,13 +70,54 @@ final class SPMIndexStorePathTest: XCTestCase {
         XCTAssertEqual(resolved, bin.removingLastComponent().removingLastComponent())
     }
 
-    func testSwiftBuildBackendReleaseStore() throws {
+    /// The swiftbuild store is shared by every configuration and written by debug builds only: a release scan must not
+    /// read the debug index silently.
+    func testSwiftBuildBackendReleaseRefusesSharedDebugStore() throws {
         let bin = try makeDirectory(".build/out/Products/Release")
-        _ = try makeDirectory(".build/out/v5/records")
+        _ = try makeDirectory(".build/out/v5/units")
         let (package, _) = makePackage(binPath: bin)
 
-        let resolved = try package.indexStorePath(additionalArguments: ["-c", "release"])
-        XCTAssertEqual(resolved, bin.removingLastComponent().removingLastComponent())
+        for arguments in [["-c", "release"], ["--configuration=release"], ["-c", "debug", "--configuration", "Release"]] {
+            XCTAssertThrowsError(try package.indexStorePath(additionalArguments: arguments)) { error in
+                guard case let PeripheryError.spmConfigurationNotIndexed(configuration, tried) = error else {
+                    return XCTFail("Unexpected error for \(arguments): \(error)")
+                }
+
+                XCTAssertEqual(configuration, "release")
+                XCTAssertEqual(tried, [bin.appending("index/store").string])
+                XCTAssertTrue(error.localizedDescription.contains("--every-variant --variant-configurations release"))
+                XCTAssertTrue(error.localizedDescription.contains("--index-store-path"))
+            }
+        }
+    }
+
+    func testNativeBackendReleaseStoreBuiltWithIndexStore() throws {
+        let bin = try makeDirectory(".build/arm64-apple-macosx/release")
+        _ = try makeDirectory(".build/arm64-apple-macosx/release/index/store/v5/units")
+        let (package, _) = makePackage(binPath: bin)
+
+        let resolved = try package.indexStorePath(additionalArguments: ["--build-system", "native", "-c", "release", "--enable-index-store"])
+        XCTAssertEqual(resolved, bin.appending("index/store"))
+    }
+
+    func testNativeBackendReleaseWithoutStoreNamesConfiguration() throws {
+        let bin = try makeDirectory(".build/arm64-apple-macosx/release")
+        let (package, _) = makePackage(binPath: bin)
+
+        XCTAssertThrowsError(try package.indexStorePath(additionalArguments: ["--build-system", "native", "-c", "release"])) { error in
+            guard case PeripheryError.spmConfigurationNotIndexed(configuration: "release", tried: _) = error else {
+                return XCTFail("Unexpected error: \(error)")
+            }
+        }
+    }
+
+    func testBuildConfigurationIgnoresForwardedArguments() {
+        XCTAssertEqual(SPM.Package.buildConfiguration(in: []), "debug")
+        XCTAssertEqual(SPM.Package.buildConfiguration(in: ["-c", "release"]), "release")
+        XCTAssertEqual(SPM.Package.buildConfiguration(in: ["-c=release"]), "release")
+        XCTAssertEqual(SPM.Package.buildConfiguration(in: ["--configuration", "release", "-c", "debug"]), "debug")
+        XCTAssertEqual(SPM.Package.buildConfiguration(in: ["-Xswiftc", "-c", "-Xlinker", "--configuration=release"]), "debug")
+        XCTAssertEqual(SPM.Package.buildConfiguration(in: ["-c"]), "debug")
     }
 
     func testNativeBackendStore() throws {

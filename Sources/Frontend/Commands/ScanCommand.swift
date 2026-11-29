@@ -41,6 +41,10 @@ struct ScanArguments: ParsableArguments {
     var removedBazelOptions: RemovedBazelOptions
 
     func validate() throws {
+        // Selected before anything can fail, the configuration file included: only the option applies to its failure.
+        if let exitCodes = resultsOptions.exitCodes {
+            ExitCodes.selected = exitCodes
+        }
         try removedBazelOptions.rejectUse()
 
         if let maxResults = resultsOptions.maxResults, maxResults < 1 {
@@ -146,6 +150,7 @@ struct ScanCommand: ParsableCommand {
         configuration.apply(\.$color, miscellaneousOptions.noColor ? .never : miscellaneousOptions.color)
         configuration.apply(\.$disableUpdateCheck, miscellaneousOptions.disableUpdateCheck)
         configuration.apply(\.$strict, resultsOptions.strict)
+        configuration.apply(\.$exitCodes, resultsOptions.exitCodes)
         configuration.apply(\.$indexStorePath, given(buildOptions.indexStorePath))
         configuration.apply(\.$derivedDataPath, given(buildOptions.derivedDataPath))
         configuration.apply(\.$skipBuild, buildOptions.skipBuild)
@@ -185,6 +190,12 @@ struct ScanCommand: ParsableCommand {
         configuration.apply(\.$detectUnusedAssetCatalogColors, analysisOptions.detectUnusedAssetCatalogColors)
         configuration.apply(\.$detectUnusedAssetCatalogImages, analysisOptions.detectUnusedAssetCatalogImages)
         configuration.apply(\.$detectUnusedMetalFunctions, analysisOptions.detectUnusedMetalFunctions)
+    }
+
+    /// Applies `--enable-rule` and `--disable-rule`, after the other options: a rule given there wins over the key
+    /// that turns it on or off, whether in the configuration file or on the command line.
+    func applyRules(to configuration: Configuration) throws {
+        try configuration.applyRuleOptions(enabling: analysisOptions.enabledRules, disabling: analysisOptions.disabledRules)
     }
 
     /// What a command needs to run the scan: the configuration, validated, and the project to scan.
@@ -275,6 +286,8 @@ struct ScanCommand: ParsableCommand {
         configuration.explain = resultsOptions.explain
         configuration.projectRoot = projectRoot
         apply(to: configuration)
+        ExitCodes.selected = configuration.exitCodes
+        try applyRules(to: configuration)
         return (configuration, configurationWarnings)
     }
 
@@ -440,6 +453,7 @@ struct ScanCommand: ParsableCommand {
 
 extension OutputFormat: ArgumentParser.ExpressibleByArgument {}
 extension ColorOption: ArgumentParser.ExpressibleByArgument {}
+extension ExitCodes: ArgumentParser.ExpressibleByArgument {}
 
 extension FilePath: ArgumentParser.ExpressibleByArgument {
     public init?(argument: String) {

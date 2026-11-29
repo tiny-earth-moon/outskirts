@@ -169,6 +169,9 @@ public final class Configuration {
     @Setting(key: "strict", defaultValue: false)
     public var strict: Bool
 
+    @Setting(key: "exit_codes", defaultValue: .default)
+    public var exitCodes: ExitCodes
+
     @Setting(key: "index_store_path", defaultValue: [], convert: SettingConverter.filePathList)
     public var indexStorePath: [FilePath]
 
@@ -418,9 +421,17 @@ public final class Configuration {
     /// Whether the file is excluded from indexing by `index_exclude`. Generated asset and String Catalog symbols files
     /// are an exception when their analysis is enabled, as they live in excluded build directories.
     public func isIndexExcluded(_ path: FilePath) -> Bool {
+        isIndexExcluded(path, buildDirectories: [])
+    }
+
+    /// Whether the file is excluded from indexing by `index_exclude` or lies in one of `buildDirectories`, which a build
+    /// writes to wherever they are, such as the scratch path of a Swift package: neither the dependencies checked out
+    /// there nor the sources generated there belong to the project. Generated symbols files are the same exception.
+    public func isIndexExcluded(_ path: FilePath, buildDirectories: Set<FilePath>) -> Bool {
         guard !isAnalyzedGeneratedAssetSymbolsFile(path), !isAnalyzedGeneratedStringSymbolsFile(path) else { return false }
 
-        return indexExcludeMatchers.anyMatch(filename: path.string)
+        let normalizedPath = path.lexicallyNormalized()
+        return buildDirectories.contains { normalizedPath.starts(with: $0) } || indexExcludeMatchers.anyMatch(filename: path.string)
     }
 
     public func buildFilenameMatchers(with patterns: [String], debug: (String) -> Void = { _ in }) -> [FilenameMatcher] {
@@ -553,7 +564,7 @@ public final class Configuration {
         $retainJsAccessible, $retainObjcAnnotated, $retainUnusedProtocolFuncParams, $retainUnusedParametersWithoutDefault, $retainSwiftUIPreviews, $disableRedundantPublicAnalysis, $enableRedundantPublicMembers, $enableOpenFinalAnalysis, $enableEmptyExtensionAnalysis, $enableRedundantAccessLevelAnalysis, $reportUnusedTypeParameters, $reportTestOnly,
         $disablePlatformConditionalRetention, $disableUnusedImportAnalysis, $enableUnusedSystemImports, $disableUnusedLocalizedStringAnalysis, $localizedStringCatalogExclude, $localizedStringKeyPatterns, $localizedStringKeyLiteralMatch, $retainRuntimeLocalizedKeys, $superfluousIgnoreComments, $retainUnusedImportedModules,
         $externalEncodableProtocols, $externalCodableProtocols, $externalTestCaseClasses, $verbose, $quiet, $color,
-        $disableUpdateCheck, $strict, $indexStorePath, $derivedDataPath,
+        $disableUpdateCheck, $strict, $exitCodes, $indexStorePath, $derivedDataPath,
         $skipBuild, $skipSchemesValidation, $cleanBuild, $strictIndex, $strictIndexCoverage, $everyVariant, $variantPlatforms, $variantConfigurations, $variantConditions, $variantTriples, $indexBuiltFrom, $cacheMaxAgeDays, $cacheMaxSizeGB, $buildArguments, $xcodeListArguments, $relativeResults, $relativeResultsBase, $changedSince, $changedLines,
         $jsonPackageManifestPath, $retainCodableProperties, $retainEncodableProperties, $retainEquatableProperties,
         $retainHashableProperties, $baseline, $writeBaseline, $pruneBaseline, $strictBaseline,
@@ -580,5 +591,18 @@ extension FilePath: Yams.ScalarRepresentable {
 extension ColorOption: Yams.ScalarRepresentable {
     public func represented() -> Node.Scalar {
         rawValue.represented()
+    }
+}
+
+extension ExitCodes: Yams.ScalarRepresentable {
+    public func represented() -> Node.Scalar {
+        rawValue.represented()
+    }
+}
+
+public extension Configuration {
+    /// Whether the error comes from a configuration file that is not valid YAML.
+    static func isMalformedFileError(_ error: Error) -> Bool {
+        error is YamlError
     }
 }

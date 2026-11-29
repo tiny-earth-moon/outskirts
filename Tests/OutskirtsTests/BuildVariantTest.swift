@@ -16,12 +16,14 @@ final class BuildVariantTest: XCTestCase {
     private func xcodeVariants(
         _ configuration: Configuration,
         targetSDKs: [String: Set<String>] = ["App": ["iphoneos", "iphonesimulator"]],
+        testTargets: Set<String> = [],
         projectConfigurations: [String] = ["Debug", "Release"]
     ) throws -> BuildVariantResolver.Resolution {
         try BuildVariantResolver(configuration: configuration).xcodeVariants(
             schemes: ["App"],
             schemeTargetSDKs: [:],
             projectTargetSDKs: targetSDKs,
+            testTargets: testTargets,
             projectConfigurations: projectConfigurations
         )
     }
@@ -32,12 +34,14 @@ final class BuildVariantTest: XCTestCase {
         _ configuration: Configuration,
         schemeTargetSDKs: [String: [String: Set<String>]] = BuildVariantTest.perPlatformSchemes,
         unknownSchemes: [String] = [],
-        projectTargetSDKs: [String: Set<String>] = [:]
+        projectTargetSDKs: [String: Set<String>] = [:],
+        testTargets: Set<String> = []
     ) throws -> BuildVariantResolver.Resolution {
         try BuildVariantResolver(configuration: configuration).xcodeVariants(
             schemes: Array(schemeTargetSDKs.keys) + unknownSchemes,
             schemeTargetSDKs: schemeTargetSDKs,
             projectTargetSDKs: projectTargetSDKs,
+            testTargets: testTargets,
             projectConfigurations: ["Debug", "Release"]
         )
     }
@@ -193,13 +197,19 @@ final class BuildVariantTest: XCTestCase {
         XCTAssertEqual(variants.map(\.configuration), ["Debug", "Beta", "Release"])
     }
 
-    func testAllConfigurationsWithoutProjectConfigurationsIsAnError() {
+    func testAllConfigurationsWithoutProjectConfigurationsIsAProjectError() {
         let configuration = configuration {
             $0.variantPlatforms = ["macOS"]
             $0.variantConfigurations = ["all"]
         }
 
-        assertUsageError(try xcodeVariants(configuration, projectConfigurations: []), containing: "'all'")
+        XCTAssertThrowsError(try xcodeVariants(configuration, projectConfigurations: [])) { error in
+            guard case PeripheryError.variantConfigurationsAllWithoutProjectConfigurations = error else {
+                return XCTFail("Expected variantConfigurationsAllWithoutProjectConfigurations, got \(error)")
+            }
+
+            XCTAssertTrue(error.localizedDescription.contains("'all'"), error.localizedDescription)
+        }
     }
 
     func testPlatformsDefaultToThoseTheTargetsSupport() throws {
@@ -224,6 +234,46 @@ final class BuildVariantTest: XCTestCase {
         XCTAssertEqual(resolution.warnings.count, 1)
         XCTAssertTrue(resolution.warnings[0].contains("Configured, Odd"))
         XCTAssertTrue(resolution.warnings[0].contains("variant_platforms"))
+    }
+
+    func testTestTargetsOfUnknownPlatformsBuildForThoseOfTheOtherTargetsWithoutWarning() throws {
+        let resolution = try xcodeVariants(configuration(), targetSDKs: [
+            "App": ["iphoneos", "iphonesimulator"],
+            "AppTests": [],
+            "AppUITests": ["auto"],
+        ], testTargets: ["AppTests", "AppUITests"])
+
+        XCTAssertEqual(resolution.variants.map(\.platform), [.device(.iOS)])
+        XCTAssertEqual(resolution.warnings, [])
+    }
+
+    func testOtherTargetsOfUnknownPlatformsStillWarnNextToTestTargets() throws {
+        let resolution = try xcodeVariants(configuration(), targetSDKs: [
+            "App": ["iphoneos"],
+            "AppTests": [],
+            "Framework": [],
+        ], testTargets: ["AppTests"])
+
+        XCTAssertEqual(resolution.warnings.count, 1)
+        XCTAssertTrue(resolution.warnings[0].contains("of Framework from"), resolution.warnings[0])
+    }
+
+    /// xcodebuild -showBuildSettings lists the targets the scheme builds, not those it only tests.
+    func testTestTargetThatXcodebuildDoesNotResolveDoesNotWarn() throws {
+        let unresolved: [String: [String: Set<String>]] = ["App": ["App": [], "AppTests": []]]
+        let targetSDKs = try BuildVariantResolver.resolvingUnknownSDKs(schemes: ["App"], schemeTargetSDKs: unresolved, projectTargetSDKs: [:]) { _ in
+            ["App": ["iphoneos", "iphonesimulator"]]
+        }
+
+        XCTAssertEqual(targetSDKs["App"]?["AppTests"], [])
+        let resolution = try schemeVariants(configuration(), schemeTargetSDKs: targetSDKs, testTargets: ["AppTests"])
+        XCTAssertEqual(schemes(resolution), ["iOS · Debug: App"])
+        XCTAssertEqual(resolution.warnings, [])
+    }
+
+    func testOnlyTestTargetsOfUnknownPlatformsAreAnErrorNamingThem() {
+        assertUsageError(try xcodeVariants(configuration(), targetSDKs: ["AppTests": []], testTargets: ["AppTests"]), containing: "found no platform")
+        assertUsageError(try xcodeVariants(configuration(), targetSDKs: ["AppTests": []], testTargets: ["AppTests"]), containing: "AppTests")
     }
 
     func testNoDetectedPlatformIsAnErrorNamingTheTargetsOfUnknownPlatforms() {
@@ -388,6 +438,46 @@ final class BuildVariantTest: XCTestCase {
         let resolver = BuildVariantResolver(configuration: configuration { $0.variantConfigurations = ["Beta"] })
 
         assertUsageError(try resolver.swiftPackageVariants(), containing: "'beta'")
+    }
+
+    func testSwiftPackageReadsCommaSeparatedConfigurationsInAnyCase() throws {
+        let variants = try BuildVariantResolver(configuration: configuration {
+            $0.variantConfigurations = ["Debug,Release"]
+            $0.variantTriples = ["arm64-apple-macosx14.0, x86_64-unknown-linux-gnu"]
+        }).swiftPackageVariants().variants
+
+        XCTAssertEqual(variants.map(\.configuration), ["debug", "release", "debug", "release"])
+        XCTAssertEqual(variants.map(\.swiftBuildArguments[1]), ["arm64-apple-macosx14.0", "arm64-apple-macosx14.0", "x86_64-unknown-linux-gnu", "x86_64-unknown-linux-gnu"])
+    }
+
+    func testSwiftPackageUnknownConfigurationListsTheAllowedValues() {
+        let resolver = BuildVariantResolver(configuration: configuration { $0.variantConfigurations = ["Debug,Beta"] })
+
+        assertUsageError(try resolver.swiftPackageVariants(), containing: "'beta'")
+        assertUsageError(try resolver.swiftPackageVariants(), containing: "debug, release, all")
+    }
+
+    func testXcodeCommaSeparatedListsKeepTheProjectCase() throws {
+        let variants = try xcodeVariants(
+            configuration {
+                $0.variantPlatforms = ["iOS Simulator,macOS"]
+                $0.variantConfigurations = ["Debug, Beta"]
+            },
+            projectConfigurations: ["Debug", "Beta", "Release"]
+        ).variants
+
+        XCTAssertEqual(variants, [
+            BuildVariant(platform: .simulator(.iOS), configuration: "Debug"),
+            BuildVariant(platform: .simulator(.iOS), configuration: "Beta"),
+            BuildVariant(platform: .device(.macOS), configuration: "Debug"),
+            BuildVariant(platform: .device(.macOS), configuration: "Beta"),
+        ])
+    }
+
+    func testEmptyEntryOfACommaSeparatedListIsAnError() {
+        let resolver = BuildVariantResolver(configuration: configuration { $0.variantConfigurations = ["Debug,"] })
+
+        assertUsageError(try resolver.validate(), containing: "empty configuration name")
     }
 
     // MARK: - Validation

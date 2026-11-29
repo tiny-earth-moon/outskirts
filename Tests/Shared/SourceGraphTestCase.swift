@@ -44,11 +44,18 @@ open class SourceGraphTestCase: XCTestCase {
         }
     }
 
-    final func index(sourceFiles: [FilePath]? = nil, configuration: Configuration = .init()) {
-        Self.index(sourceFiles: sourceFiles, configuration: configuration)
+    final func index(sourceFiles: [FilePath]? = nil, xcStringsModules: [FilePath: Set<String>] = [:], configuration: Configuration = .init()) {
+        Self.index(sourceFiles: sourceFiles, xcStringsModules: xcStringsModules, configuration: configuration)
     }
 
-    static func index(sourceFiles: [FilePath]? = nil, xibPaths: Set<FilePath> = [], plistPaths: Set<FilePath> = [], configuration: Configuration) {
+    /// - Parameter xcStringsModules: String Catalogs to read besides those of the plan, with their owning modules.
+    static func index(
+        sourceFiles: [FilePath]? = nil,
+        xibPaths: Set<FilePath> = [],
+        plistPaths: Set<FilePath> = [],
+        xcStringsModules: [FilePath: Set<String>] = [:],
+        configuration: Configuration
+    ) {
         var newPlan = plan!
 
         if let sourceFiles {
@@ -58,8 +65,24 @@ open class SourceGraphTestCase: XCTestCase {
                 xibPaths: plan.xibPaths.union(xibPaths),
                 xcDataModelPaths: plan.xcDataModelPaths,
                 xcMappingModelPaths: plan.xcMappingModelPaths,
-                xcStringsPaths: plan.xcStringsPaths,
+                xcStringsPaths: plan.xcStringsPaths.union(xcStringsModules.keys),
+                xcStringsModules: xcStringsModules,
                 indexStorePaths: plan.indexStorePaths
+            )
+        } else if !xcStringsModules.isEmpty {
+            newPlan = IndexPlan(
+                sourceFiles: plan.sourceFiles,
+                plistPaths: plan.plistPaths,
+                xibPaths: plan.xibPaths,
+                xcDataModelPaths: plan.xcDataModelPaths,
+                xcMappingModelPaths: plan.xcMappingModelPaths,
+                xcStringsPaths: plan.xcStringsPaths.union(xcStringsModules.keys),
+                xcStringsModules: plan.xcStringsModules.merging(xcStringsModules) { $1 },
+                expectedSourceFiles: plan.expectedSourceFiles,
+                coverageTargets: plan.coverageTargets,
+                unreadableUnits: plan.unreadableUnits,
+                indexStorePaths: plan.indexStorePaths,
+                globalAccentColorNames: plan.globalAccentColorNames
             )
         }
 

@@ -19,6 +19,8 @@ final class XCStringsIndexer {
 
     private let files: Set<FilePath>
     private let modulesByFile: [FilePath: Set<String>]
+    /// The modules of the test targets, whose own catalogues are test files.
+    private let testModules: Set<String>
     private let interfaceBuilderFiles: Set<FilePath>
     private let graph: SourceGraphMutex
     private let logger: ContextualLogger
@@ -27,6 +29,7 @@ final class XCStringsIndexer {
     required init(
         files: Set<FilePath>,
         modulesByFile: [FilePath: Set<String>] = [:],
+        testModules: Set<String> = [],
         interfaceBuilderFiles: Set<FilePath> = [],
         graph: SourceGraphMutex,
         logger: ContextualLogger,
@@ -34,6 +37,7 @@ final class XCStringsIndexer {
     ) {
         self.files = files
         self.modulesByFile = modulesByFile
+        self.testModules = testModules
         self.interfaceBuilderFiles = interfaceBuilderFiles
         self.graph = graph
         self.logger = logger.contextualized(with: "xcstrings")
@@ -70,7 +74,7 @@ final class XCStringsIndexer {
             return true
         }
 
-        try JobPool(jobs: Array(includedFiles)).forEach { [graph, logger, modulesByFile, projectRoot = configuration.projectRoot] path in
+        try JobPool(jobs: Array(includedFiles)).forEach { [graph, logger, modulesByFile, testModules, projectRoot = configuration.projectRoot] path in
             let elapsed = try Benchmark.measure {
                 do {
                     let keys = try XCStringsParser(path: path).parse()
@@ -79,7 +83,11 @@ final class XCStringsIndexer {
                         logger.debug("Unknown owning module of \(path.string), keys built at runtime in any module are matched against it")
                     }
 
-                    let sourceFile = SourceFile(path: path, modules: modules)
+                    let sourceFile = SourceFile(
+                        path: path,
+                        modules: modules,
+                        isTestFile: SourceFileCollector.isTestFile(modules: modules, testModules: testModules)
+                    )
 
                     let location = Location(file: sourceFile, line: 1, column: 1)
                     let declarations = keys.map { key in

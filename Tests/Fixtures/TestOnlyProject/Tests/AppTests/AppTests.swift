@@ -38,6 +38,27 @@ final class AppTests: XCTestCase {
         DeviceGate.resetForPlatform()
         #endif
     }
+
+    func testLookups() {
+        XCTAssertFalse(NSLocalizedString("probe.test.key", comment: "").isEmpty)
+        XCTAssertFalse(NSLocalizedString("probe.shared.key", comment: "").isEmpty)
+        XCTAssertFalse(NSLocalizedString("probe.fixture.key", comment: "").isEmpty)
+        XCTAssertEqual(makeFunction(name: "testKernel"), "testKernel")
+        XCTAssertEqual(makeFunction(name: "sharedKernel"), "sharedKernel")
+        XCTAssertEqual(loadColor(named: "ProbeTestColor"), "ProbeTestColor")
+        XCTAssertEqual(loadColor(named: "ProbeSharedColor"), "ProbeSharedColor")
+    }
+
+    func testDiagnostics() {
+        let metrics = LaunchMetrics(duration: 1, attempts: 2)
+        print(metrics)
+        XCTAssertFalse(describeStats(CacheStats(hits: 4)).isEmpty)
+        print(SessionSummary(screens: 1))
+    }
+}
+
+private func describeStats(_ stats: CacheStats) -> String {
+    "\(stats)"
 }
 
 enum TestFixtures {

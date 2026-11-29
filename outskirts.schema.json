@@ -358,6 +358,15 @@
       "type": "boolean",
       "default": false
     },
+    "exit_codes": {
+      "description": "Exit status contract: v1 exits with status 1 on any failure; v2 exits with 1 for findings with strict or strict_baseline, 2 for an invalid configuration, 3 for a project, build, index store, git or external tool failure.",
+      "type": "string",
+      "enum": [
+        "v1",
+        "v2"
+      ],
+      "default": "v1"
+    },
     "index_store_path": {
       "description": "Index store paths, relative to the project root; implies skip_build.",
       "type": [
@@ -411,7 +420,7 @@
       "default": false
     },
     "variant_platforms": {
-      "description": "(4.0 preview) Platforms built by 'every_variant'; empty means the platforms the targets support.",
+      "description": "(4.0 preview) Platforms built by 'every_variant', a list or comma-separated; empty means the platforms the targets support.",
       "type": [
         "array",
         "string"
@@ -422,7 +431,7 @@
       "default": []
     },
     "variant_configurations": {
-      "description": "(4.0 preview) Build configurations built by 'every_variant', or 'all'; empty means Debug.",
+      "description": "(4.0 preview) Build configurations built by 'every_variant', a list or comma-separated, or 'all'; a Swift package accepts debug and release in any case; empty means Debug.",
       "type": [
         "array",
         "string"
@@ -444,7 +453,7 @@
       "default": []
     },
     "variant_triples": {
-      "description": "(4.0 preview) Target triples built by 'every_variant' for Swift packages.",
+      "description": "(4.0 preview) Target triples built by 'every_variant' for Swift packages, a list or comma-separated.",
       "type": [
         "array",
         "string"

@@ -49,7 +49,15 @@ The command line takes precedence over the configuration file, which takes prece
 - An option that is not given leaves the value of the file untouched.
 - Every option that takes no value, except `--setup`, has a `--no-` form to switch off, for one run, what the file enables: `--no-strict`, `--no-retain-public`, `--no-quiet`...
 - A list given on the command line replaces the list of the file; the default `index_exclude` patterns are always kept.
-- `--setup`, `--project-root` and `--config` are command line only, and `xcode_list_arguments` is configuration file only.
+- `--setup`, `--project-root`, `--config`, `--enable-rule` and `--disable-rule` are command line only, and `xcode_list_arguments` is configuration file only.
+
+## Rules
+
+Since 3.30.0, every kind of result belongs to a rule with a stable id, such as `unused-import` or `missing-final`; `outskirts list-rules` prints each rule with its id, whether it is checked by default, the key that turns it on or off and what it reports (`--format json` for a script). The ids are listed in [Result kinds](analysis.md#result-kinds).
+
+`--enable-rule <id>` and `--disable-rule <id>`, repeatable, set the key of each rule for one run, over the file and the other options: `--disable-rule unused-import` is `disable_unused_import_analysis: true`, `--enable-rule test-only` is `report_test_only: true`. The command line refuses an unknown id, the same id given to both options, and `--disable-rule` for a rule that is always checked (`unused`, `unused-parameter`, `redundant-protocol`: exclude their results with [`report_exclude`](excluding-files.md#excluding-results)). `redundant-open` and `missing-final` share `enable_open_final_analysis`, `unused-metal-function` and `missing-metal-function` share `detect_unused_metal_functions`: each pair is given together, in the same direction, e.g. `--enable-rule redundant-open --enable-rule missing-final`.
+
+The outputs are unchanged: results keep their annotation names (`hints`, SARIF `ruleId`, `report_exclude` kinds).
 
 ## Build arguments
 
@@ -90,7 +98,7 @@ outskirts config check --config <file> \
   --project-root <dir>
 ```
 
-It reports on stderr, in the same words as a scan, unknown keys with the closest option, values of the wrong type, invalid `report_exclude` and `retain_attributes` entries, and baseline and output paths a scan would refuse. It prints `<file>: ok` and exits with status 0 when there is nothing to report, and exits with status 1 when it finds a problem or no configuration file.
+It reports on stderr, in the same words as a scan, unknown keys with the closest option, values of the wrong type, invalid `report_exclude` and `retain_attributes` entries, and baseline and output paths a scan would refuse. It prints `<file>: ok` and exits with status 0 when there is nothing to report, and exits with status 1 when it finds a problem or no configuration file. With `--exit-codes v2`, it exits with status 2 on an error (a file that cannot be read, a setting a scan rejects, no configuration file), 0 when it only prints warnings (an unknown key, a value of the wrong type), and 1 on warnings with `--strict`.
 
 ## Paths
 

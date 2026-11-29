@@ -132,6 +132,8 @@ struct Event {
 print(Event(id: 1, source: "app"))
 ```
 
+With [`--report-test-only`](analysis.md#test-only-declarations), a property that only test files describe this way is retained for the tests alone, so it can be reported as `testOnly`.
+
 Limit: a type that provides its own description (`CustomStringConvertible`, `CustomDebugStringConvertible`, `TextOutputStreamable`, `CustomReflectable`; only `CustomReflectable` for `dump`) is not retained this way, and computed properties never are. See [Equatable and Hashable](#equatable-and-hashable) for the related note on reflection.
 
 ## Platform conditionals

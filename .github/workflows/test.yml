@@ -90,6 +90,18 @@ jobs:
           persist-credentials: false
       - name: Test scripts/bottle-block.sh
         run: scripts/tests/test-bottle-block.sh
+  support-policy:
+    name: Support policy
+    # Checks that the versions quoted by the code, workflows and docs agree with support.json.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the support policy
+        run: scripts/check-support-policy
+      - name: Test scripts/check-support-policy
+        run: scripts/tests/test-check-support-policy.sh
   linux:
     name: Linux (Swift 6.4)
     runs-on: ubuntu-24.04

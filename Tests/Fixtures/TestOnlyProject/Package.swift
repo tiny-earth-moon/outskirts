@@ -4,7 +4,8 @@ import PackageDescription
 let package = Package(
     name: "TestOnlyProject",
     targets: [
-        .executableTarget(name: "App"),
+        .target(name: "AssetSupport"),
+        .executableTarget(name: "App", dependencies: ["AssetSupport"]),
         .testTarget(name: "AppTests", dependencies: ["App"]),
     ]
 )

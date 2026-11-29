@@ -26,3 +26,9 @@ Tests/Fixtures/.build/
 
 # VSCode
 .vscode/*
+
+# Secrets
+.env
+.env.*
+.dev.vars
+*.p8

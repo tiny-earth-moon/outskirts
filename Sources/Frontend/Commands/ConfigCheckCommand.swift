@@ -10,7 +10,7 @@ import SystemPackage
 struct ConfigCheckCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "check",
-        abstract: "Check the configuration file without scanning: unknown keys, values of the wrong type, invalid 'report_exclude' and 'retain_attributes' entries, baseline and output paths. Exits with status 1 on any problem"
+        abstract: "Check the configuration file without scanning: unknown keys, values of the wrong type, invalid 'report_exclude' and 'retain_attributes' entries, baseline and output paths. Exits with status 1 on any problem; with '--exit-codes v2', 2 on an error, 0 on warnings only, 1 on warnings with '--strict'"
     )
 
     @Option(help: "Path to the root directory of your project (default: the current directory)", completion: .directory)
@@ -19,7 +19,16 @@ struct ConfigCheckCommand: ParsableCommand {
     @Option(help: "Path to configuration file, relative paths being resolved from '--project-root'. By default outskirts looks for .outskirts.yml (or .periphery.yml) in the project root", completion: .file(extensions: ["yml", "yaml"]))
     var config: FilePath?
 
+    @Option(help: "Exit status contract: 'v1' exits with status 1 on any problem; 'v2' exits with 2 on an error (a file that cannot be read, a setting a scan rejects), 0 on warnings only (an unknown key, a value of the wrong type), 1 on warnings with '--strict' (default: v1)")
+    var exitCodes: ExitCodes?
+
+    @Flag(help: "With '--exit-codes v2', exit with status 1 on warnings")
+    var strict: Bool = false
+
     func run() throws {
+        if let exitCodes {
+            ExitCodes.selected = exitCodes
+        }
         let projectRoot = projectRoot ?? FilePath(FileManager.default.currentDirectoryPath)
         if !FileManager.default.changeCurrentDirectoryPath(projectRoot.string) {
             throw PeripheryError.changeCurrentDirectoryFailed(projectRoot)
@@ -47,8 +56,21 @@ struct ConfigCheckCommand: ParsableCommand {
             return
         }
 
-        logger.error("\(path.string): \(count) \(count > 1 ? "problems" : "problem") found")
-        throw ExitCode.failure
+        let summary = "\(path.string): \(count) \(count > 1 ? "problems" : "problem") found"
+        guard exitCodes == .v2 else {
+            logger.error(summary)
+            throw ExitCode.failure
+        }
+
+        if !errors.isEmpty {
+            logger.error(summary)
+            throw ExitCode(FailureClass.configuration.exitStatus(for: .v2))
+        }
+        if strict {
+            logger.error(summary)
+            throw ExitCode(FailureClass.findings.exitStatus(for: .v2))
+        }
+        logger.warn(summary)
     }
 
     // MARK: - Private

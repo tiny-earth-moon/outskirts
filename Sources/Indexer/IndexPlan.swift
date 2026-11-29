@@ -19,6 +19,9 @@ public struct IndexPlan {
     /// The names of the index store units that could not be read, whose source files are missing from `sourceFiles`.
     public let unreadableUnits: [String]
     public let indexStorePaths: Set<FilePath>
+    /// The directories the build writes to wherever they are, such as the scratch path of a Swift package, whose files
+    /// are left out as `index_exclude` leaves files out.
+    public let buildDirectories: Set<FilePath>
     /// Values of the `ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME` build setting, `nil` when the project driver
     /// does not read build settings.
     public let globalAccentColorNames: Set<String>?
@@ -35,6 +38,7 @@ public struct IndexPlan {
         coverageTargets: [String: CoverageTarget] = [:],
         unreadableUnits: [String] = [],
         indexStorePaths: Set<FilePath> = [],
+        buildDirectories: Set<FilePath> = [],
         globalAccentColorNames: Set<String>? = nil
     ) {
         self.sourceFiles = sourceFiles
@@ -48,6 +52,7 @@ public struct IndexPlan {
         self.coverageTargets = coverageTargets
         self.unreadableUnits = unreadableUnits
         self.indexStorePaths = indexStorePaths
+        self.buildDirectories = buildDirectories
         self.globalAccentColorNames = globalAccentColorNames
     }
 }

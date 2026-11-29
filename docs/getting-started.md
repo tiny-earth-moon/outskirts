@@ -15,6 +15,8 @@ outskirts explores a Swift project, builds a map of what refers to what, and rep
 - **Prebuilt archive**: Apple silicon with macOS 15 or later. Like the bottle, it loads `libIndexStore.dylib` from `/Applications/Xcode.app`, or else from the Command Line Tools.
 - **Linux**: Swift Package Manager projects only, see [Platforms](#platforms).
 
+Support policy: each release is built and tested with the two newest major Xcode versions (Xcode 27 and Xcode 26, the minimum), on a macOS 15 or later host, and on Linux with Ubuntu 24.04 and the newest and minimum Swift toolchains. `support.json` at the root of the repository lists these versions, and the CI checks that the code, workflows and documentation agree with it. The minimum Xcode job runs on `master` and on manual runs, not on every pull request.
+
 ### Homebrew
 
 ```sh
@@ -226,16 +228,35 @@ Linux is built and tested in CI on Ubuntu, in the official Swift container. Mini
 | `outskirts fix` | Remove the unused String Catalog keys, see [Fixing unused String Catalog keys](fix.md). |
 | `outskirts check-update` | Check whether a newer version is available. |
 | `outskirts clear-cache` | Clear the build cache of outskirts. |
-| `outskirts config check` | Check the configuration file without scanning, exit status 1 on any problem. |
+| `outskirts config check` | Check the configuration file without scanning, exit status 1 on any problem (with `--exit-codes v2`: 2 on an error, 0 on warnings only, 1 on warnings with `--strict`). |
 | `outskirts config schema` | Print the JSON Schema of the configuration file. |
+| `outskirts list-rules` | List every rule with its id, default state, key and description (`--format json` for a script), since 3.30.0; see [Rules](configuration.md#rules). |
 | `outskirts version` | Print the version of outskirts, also printed by `outskirts --version` since 3.21.0. |
 
 ## Exit status
+
+The exit statuses follow one of two contracts, chosen with `--exit-codes` (`exit_codes` in the configuration file, since 3.30.0): `v1`, the default, keeps the statuses of earlier versions; `v2` tells findings from failures, so that a CI job can fail on new results and report a broken setup differently. The option takes precedence over the file, and applies even when the file cannot be read.
+
+### Exit codes v1 (default)
 
 | Status | Meaning |
 |--------|---------|
 | 0 | The scan completed (results may have been reported). |
 | 1 | `--strict` and at least one result was reported, `--strict-baseline` and the baseline holds entries that no longer match, or the scan failed (build error, invalid configuration, unreadable file, options that cannot be combined such as `--skip-stdout-results` without `--write-results`...). |
+| 64 | The command line could not be parsed: unknown option, missing or invalid value. |
+| 129 | Hung up (`SIGHUP`): the terminal was closed or the connection lost; the running build is stopped first. |
+| 130 | Interrupted with Ctrl-C (`SIGINT`); the running build is stopped first. |
+| 131 | Quit with `SIGQUIT`; the running build is stopped first. |
+| 143 | Terminated with `SIGTERM`; the running build is stopped first. |
+
+### Exit codes v2
+
+| Status | Meaning |
+|--------|---------|
+| 0 | The scan completed without a blocking finding (results may have been reported without `--strict`). |
+| 1 | `--strict` and at least one result was reported, or `--strict-baseline` and the baseline holds entries that no longer match. |
+| 2 | The configuration is invalid: a configuration file that cannot be read or is not valid YAML, a value a scan rejects, options that cannot be combined such as `--skip-stdout-results` without `--write-results`, a refused path, a removed Bazel option. |
+| 3 | The project, its build, its index store, git or an external tool failed: a build error, a missing project, scheme or index store, a `--changed-since` ref that git does not know, a missing executable. |
 | 64 | The command line could not be parsed: unknown option, missing or invalid value. |
 | 129 | Hung up (`SIGHUP`): the terminal was closed or the connection lost; the running build is stopped first. |
 | 130 | Interrupted with Ctrl-C (`SIGINT`); the running build is stopped first. |

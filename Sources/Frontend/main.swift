@@ -1,4 +1,5 @@
 import ArgumentParser
+import Configuration
 import CStdio
 import Foundation
 import Shared
@@ -23,14 +24,55 @@ struct OutskirtsCommand: ParsableCommand {
             CheckUpdateCommand.self,
             ClearCacheCommand.self,
             ConfigCommand.self,
+            ListRulesCommand.self,
             VersionCommand.self,
         ]
     )
 }
 
-do {
-    var command = try OutskirtsCommand.parseAsRoot()
-    try command.run()
-} catch {
-    OutskirtsCommand.exit(withError: error)
+extension OutskirtsCommand {
+    /// The exit status of a failure under `mode`. With `v2`, a failure that ArgumentParser ends with status 1 takes
+    /// the status of its class; an error thrown by `validate()` reaches here wrapped by ArgumentParser, it is an
+    /// invalid configuration. Usage errors (64), signals (128 + n) and explicit `ExitCode`s are unchanged.
+    static func exitStatus(for error: Error, mode: ExitCodes, duringParsing: Bool) -> Int32 {
+        let status = exitCode(for: error).rawValue
+        guard mode == .v2, status == EXIT_FAILURE, !(error is ExitCode) else { return status }
+
+        if let error = error as? PeripheryError {
+            return error.failureClass.exitStatus(for: mode)
+        }
+        if duringParsing || Configuration.isMalformedFileError(error) {
+            return FailureClass.configuration.exitStatus(for: mode)
+        }
+        return FailureClass.project.exitStatus(for: mode)
+    }
 }
+
+func fail(with error: Error, duringParsing: Bool) -> Never {
+    let status = OutskirtsCommand.exitStatus(for: error, mode: ExitCodes.selected, duringParsing: duringParsing)
+    guard status != OutskirtsCommand.exitCode(for: error).rawValue else {
+        OutskirtsCommand.exit(withError: error)
+    }
+
+    let message = OutskirtsCommand.fullMessage(for: error)
+    if !message.isEmpty {
+        fputs(message + "\n", periphery_stderr())
+    }
+    exit(status)
+}
+
+func runOutskirts() {
+    var command: ParsableCommand
+    do {
+        command = try OutskirtsCommand.parseAsRoot()
+    } catch {
+        fail(with: error, duringParsing: true)
+    }
+    do {
+        try command.run()
+    } catch {
+        fail(with: error, duringParsing: false)
+    }
+}
+
+runOutskirts()

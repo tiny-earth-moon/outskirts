@@ -17,6 +17,7 @@ Build every platform and the test targets into the index store you pass: code us
 Useful options in CI:
 
 - `--strict` exits with status 1 when any result is reported; combine it with a [baseline](baselines.md) to fail only on new results.
+- `--exit-codes v2` keeps status 1 for results with `--strict` and exits with 2 for an invalid configuration and 3 for a build or index store failure, so that the job can tell new results from a broken setup, see [Exit status](getting-started.md#exit-status).
 - `--quiet` prints only the results, and nothing at all on stdout when there is none; warnings about the configuration file still go to stderr.
 - `--disable-update-check` skips the network check for a new version.
 - `--format` picks a format that your CI service reads, see [Output formats](output-formats.md).

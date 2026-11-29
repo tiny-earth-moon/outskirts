@@ -50,10 +50,10 @@ final class ResourceIndexer<Strategy: ResourceIndexingStrategy> {
 }
 
 extension Configuration {
-    func filterIndexExcluded(from files: Set<FilePath>) -> (included: Set<FilePath>, excluded: Set<FilePath>) {
-        guard !indexExclude.isEmpty else { return (files, []) }
+    func filterIndexExcluded(from files: Set<FilePath>, buildDirectories: Set<FilePath> = []) -> (included: Set<FilePath>, excluded: Set<FilePath>) {
+        guard !indexExclude.isEmpty || !buildDirectories.isEmpty else { return (files, []) }
 
-        let included = files.filter { !isIndexExcluded($0) }
+        let included = files.filter { !isIndexExcluded($0, buildDirectories: buildDirectories) }
         return (included, files.subtracting(included))
     }
 }

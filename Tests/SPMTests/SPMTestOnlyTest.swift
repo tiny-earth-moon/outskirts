@@ -1,6 +1,7 @@
 import Configuration
 @testable import PeripheryKit
 import SourceGraph
+import SystemPackage
 @testable import TestShared
 import XCTest
 
@@ -11,12 +12,52 @@ final class SPMTestOnlyTest: SPMSourceGraphTestCase {
         build(projectPath: FixturesProjectPath.appending("TestOnlyProject"))
     }
 
-    private func scan(reportTestOnly: Bool, explain: [String] = [], platformConditionalRetention: Bool = false) {
+    private static let projectPath = FixturesProjectPath.appending("TestOnlyProject")
+
+    /// - Parameter lookups: Reads the String Catalogs of `Strings`, as owned by `App` and `AppTests`, and the Metal
+    ///   functions of `Shaders`, which lie outside the targets so that the package builds on every platform.
+    /// - Parameter assetColors: Analyzes the asset colors of `Sources/App/GeneratedAssetSymbols.swift`.
+    private func scan(
+        reportTestOnly: Bool,
+        explain: [String] = [],
+        platformConditionalRetention: Bool = false,
+        lookups: Bool = false,
+        synthesizedUses: Bool = false,
+        assetColors: Bool = false
+    ) {
         let configuration = Configuration()
         configuration.apply(\.$reportTestOnly, reportTestOnly)
+        configuration.apply(\.$detectUnusedAssetCatalogColors, assetColors)
         configuration.apply(\.$disablePlatformConditionalRetention, !platformConditionalRetention)
+        configuration.apply(\.$retainSynthesizedUses, synthesizedUses)
         configuration.explain = explain
-        index(configuration: configuration)
+        if lookups {
+            configuration.apply(\.$detectUnusedMetalFunctions, true)
+            configuration.projectRoot = Self.projectPath
+        }
+        let xcStringsModules: [FilePath: Set<String>] = lookups ? [
+            Self.projectPath.appending("Strings/Probe.xcstrings"): ["App"],
+            Self.projectPath.appending("Strings/ProbeTests.xcstrings"): ["AppTests"],
+        ] : [:]
+        // The type the generated asset symbols extend comes from the SDK, outside the index, so the extensions are not
+        // folded into it.
+        let sourceFiles = assetColors
+            ? Self.plan.sourceFiles.keys.map(\.path).filter { !$0.string.contains("/Sources/AssetSupport/") }
+            : nil
+        index(sourceFiles: sourceFiles, xcStringsModules: xcStringsModules, configuration: configuration)
+    }
+
+    /// The results located in the String Catalogs and the Metal file of the fixture, as kind and name.
+    private var lookupResults: [String] {
+        Self.results.filter { result in
+            ["Strings/Probe.xcstrings", "Strings/ProbeTests.xcstrings", "Shaders/Probe.metal"].contains {
+                result.declaration.location.file.path.string.hasSuffix($0)
+            }
+        }.map { "\($0.annotation.name) \($0.declaration.name)" }.sorted()
+    }
+
+    private func lookupDeclaration(named name: String, inFileEndingWith suffix: String) throws -> Declaration {
+        try XCTUnwrap(indexedDeclaration(named: name, inFileEndingWith: suffix))
     }
 
     private var testOnlyResults: [ScanResult] {
@@ -54,12 +95,24 @@ final class SPMTestOnlyTest: SPMSourceGraphTestCase {
         }.sorted()
     }
 
-    /// The results located in `Sources/App/Probe.swift`, as kind and `Parent.name` or `name`.
-    private var probeResults: [String] {
-        Self.results.filter { $0.declaration.location.file.path.string.hasSuffix("Sources/App/Probe.swift") }.map { result in
+    /// The results located in the file whose path ends with the given suffix, as kind and `Parent.name` or `name`.
+    private func results(inFileEndingWith suffix: String) -> [String] {
+        Self.results.filter { $0.declaration.location.file.path.string.hasSuffix(suffix) }.map { result in
             let name = [result.declaration.parent?.name, result.declaration.name].compactMap(\.self).joined(separator: ".")
             return "\(result.annotation.name) \(name)"
         }.sorted()
+    }
+
+    private var probeResults: [String] {
+        results(inFileEndingWith: "Sources/App/Probe.swift")
+    }
+
+    private var diagnosticsResults: [String] {
+        results(inFileEndingWith: "Sources/App/Diagnostics.swift")
+    }
+
+    private func diagnosticsProperty(named name: String) throws -> Declaration {
+        try XCTUnwrap(indexedDeclaration(named: name, inFileEndingWith: "Sources/App/Diagnostics.swift"))
     }
 
     private func probeDeclaration(named name: String) throws -> Declaration {
@@ -226,6 +279,131 @@ final class SPMTestOnlyTest: SPMSourceGraphTestCase {
         XCTAssertTrue(retainedForTestsOnly.isEmpty)
         XCTAssertTrue(try isRetained(probeDeclaration(named: "PlatformProbe")))
         XCTAssertTrue(try isRetained(probeDeclaration(named: "resetForPlatform()")))
+    }
+
+    func testLocalizedStringKeyUsedOnlyByTests_isTestOnly() throws {
+        scan(reportTestOnly: true, lookups: true)
+
+        XCTAssertEqual(lookupResults.filter { $0.contains(".key") }, ["testOnly probe.test.key"])
+        let key = try lookupDeclaration(named: "probe.test.key", inFileEndingWith: "Strings/Probe.xcstrings")
+        XCTAssertTrue(retainedForTestsOnly.contains(key))
+    }
+
+    func testLocalizedStringKeyUsedByTheAppToo_isNotTestOnly() throws {
+        scan(reportTestOnly: true, lookups: true)
+
+        for name in ["probe.app.key", "probe.shared.key"] {
+            let key = try lookupDeclaration(named: name, inFileEndingWith: "Strings/Probe.xcstrings")
+            XCTAssertTrue(isRetained(key), name)
+            XCTAssertFalse(retainedForTestsOnly.contains(key), name)
+        }
+    }
+
+    func testLocalizedStringKeyOfACatalogueOfTheTestTarget_isNotTestOnly() throws {
+        scan(reportTestOnly: true, lookups: true)
+
+        XCTAssertFalse(lookupResults.contains { $0.hasSuffix("probe.fixture.key") }, "\(lookupResults)")
+        let key = try lookupDeclaration(named: "probe.fixture.key", inFileEndingWith: "Strings/ProbeTests.xcstrings")
+        XCTAssertTrue(key.location.file.isTestFile)
+        XCTAssertTrue(isRetained(key))
+    }
+
+    func testMetalFunctionNamedOnlyByTests_isTestOnly() throws {
+        scan(reportTestOnly: true, lookups: true)
+
+        XCTAssertEqual(lookupResults.filter { $0.contains("Kernel") }, ["testOnly testKernel"])
+        let function = try lookupDeclaration(named: "testKernel", inFileEndingWith: "Shaders/Probe.metal")
+        XCTAssertEqual(function.location.line, 12)
+        XCTAssertTrue(retainedForTestsOnly.contains(function))
+        for name in ["appKernel", "sharedKernel"] {
+            let function = try lookupDeclaration(named: name, inFileEndingWith: "Shaders/Probe.metal")
+            XCTAssertTrue(isRetained(function), name)
+            XCTAssertFalse(retainedForTestsOnly.contains(function), name)
+        }
+    }
+
+    func testMetalFunctionNamedOnlyByTests_explainsItsRetentionForTests() {
+        scan(reportTestOnly: true, explain: ["testKernel"], lookups: true)
+
+        let function = explanation(of: "testKernel")
+        XCTAssertTrue(function.contains(") is test-only: only code in test files uses it"), function)
+        XCTAssertTrue(function.contains("MetalFunctionRetainer, named only by code in test files, so the app does not use it through this retention"), function)
+    }
+
+    func testLiteralsOfTests_withoutTheOption_retainAsBefore() throws {
+        scan(reportTestOnly: false, lookups: true)
+
+        XCTAssertEqual(lookupResults, [])
+        XCTAssertTrue(retainedForTestsOnly.isEmpty)
+        XCTAssertTrue(try isRetained(lookupDeclaration(named: "probe.test.key", inFileEndingWith: "Strings/Probe.xcstrings")))
+        XCTAssertTrue(try isRetained(lookupDeclaration(named: "testKernel", inFileEndingWith: "Shaders/Probe.metal")))
+    }
+
+    private var generatedAssetResults: [String] {
+        results(inFileEndingWith: "Sources/App/GeneratedAssetSymbols.swift")
+    }
+
+    func testAssetLoadedByNameOnlyByTests_isTestOnly() throws {
+        scan(reportTestOnly: true, assetColors: true)
+
+        XCTAssertEqual(generatedAssetResults, ["testOnly ColorResource.probeTest"])
+        let resource = try XCTUnwrap(indexedDeclaration(named: "probeTest", inFileEndingWith: "Sources/App/GeneratedAssetSymbols.swift"))
+        XCTAssertEqual(testOnlyEntries[resource], resource)
+    }
+
+    func testAssetLoadedByNameByTheAppToo_isNotTestOnly() throws {
+        scan(reportTestOnly: true, assetColors: true)
+
+        for name in ["probeApp", "probeShared"] {
+            let resource = try XCTUnwrap(indexedDeclaration(named: name, inFileEndingWith: "Sources/App/GeneratedAssetSymbols.swift"))
+            XCTAssertTrue(try XCTUnwrap(indexedDeclaration(named: name)).isUsed, name)
+            XCTAssertNil(testOnlyEntries[resource], name)
+        }
+    }
+
+    func testAssetLoadedByNameOnlyByTests_withoutTheOption_isUsed() throws {
+        scan(reportTestOnly: false, assetColors: true)
+
+        XCTAssertEqual(generatedAssetResults, [])
+        XCTAssertTrue(try XCTUnwrap(indexedDeclaration(named: "probeTest")).isUsed)
+    }
+
+    func testStoredPropertiesDescribedOnlyByTests_areTestOnly() throws {
+        scan(reportTestOnly: true, synthesizedUses: true)
+
+        XCTAssertEqual(diagnosticsResults, ["testOnly CacheStats.hits", "testOnly LaunchMetrics.attempts", "testOnly LaunchMetrics.duration"])
+        XCTAssertTrue(try retainedForTestsOnly.contains(diagnosticsProperty(named: "duration")))
+        XCTAssertTrue(try retainedForTestsOnly.contains(diagnosticsProperty(named: "hits")))
+    }
+
+    func testStoredPropertiesDescribedByTheAppToo_areNotTestOnly() throws {
+        scan(reportTestOnly: true, synthesizedUses: true)
+
+        XCTAssertFalse(diagnosticsResults.contains { $0.contains("SessionSummary") }, "\(diagnosticsResults)")
+        let screens = try diagnosticsProperty(named: "screens")
+        XCTAssertTrue(isRetained(screens))
+        XCTAssertFalse(retainedForTestsOnly.contains(screens))
+    }
+
+    func testStoredPropertiesDescribedOnlyByTests_explainTheirRetentionForTests() {
+        scan(reportTestOnly: true, explain: ["LaunchMetrics.duration"], synthesizedUses: true)
+
+        let duration = explanation(of: "LaunchMetrics.duration")
+        XCTAssertTrue(duration.contains(") is test-only: only code in test files uses it"), duration)
+        XCTAssertTrue(
+            duration.contains("retained for the tests only: SynthesizedUseRetainer, retain_synthesized_uses, described through reflection only in test files, so the app does not use it through this retention"),
+            duration
+        )
+    }
+
+    func testStoredPropertiesDescribedOnlyByTests_withoutTheOption_areRetained() throws {
+        scan(reportTestOnly: false, synthesizedUses: true)
+
+        XCTAssertEqual(diagnosticsResults, [])
+        XCTAssertTrue(retainedForTestsOnly.isEmpty)
+        for name in ["duration", "attempts", "hits", "screens"] {
+            XCTAssertTrue(try isRetained(diagnosticsProperty(named: name)), name)
+        }
     }
 
     func testWithoutTheOption_nothingIsTestOnlyAndTheOtherResultsAreUnchanged() {

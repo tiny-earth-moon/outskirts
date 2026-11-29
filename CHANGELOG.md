@@ -1,3 +1,18 @@
+## 3.30.0 (2026-11-29)
+
+##### Enhancements
+
+- Exit codes v2, opt-in: `--exit-codes v2` (`exit_codes: v2`) tells findings from failures. 0 means the scan completed without a blocking finding, 1 that `--strict` found results or `--strict-baseline` stale entries, 2 an invalid configuration (file, value, options that cannot be combined, refused paths), 3 a failure of the project, the build, the index store, git or an external tool; 64 (usage) and 128+n (signals) are unchanged. `config check` follows the option: 2 for an error, 0 for warnings, 1 for warnings with its new `--strict`. The option is read before the configuration file, so it applies even when the file is invalid. The default stays v1, unchanged; see "Exit status" in the getting started guide.
+- Stable rule ids: every result kind belongs to a rule with a fixed kebab-case id (`unused`, `unused-import`, `redundant-public`, `test-only`, ...). `outskirts list-rules` lists them with their default and the configuration key behind them (`--format json` too). `--enable-rule <id>` and `--disable-rule <id>` turn a rule on or off over the configuration file; rules that share a key (`redundant-open` and `missing-final`, the two Metal function rules) are given together. SARIF `ruleId` values, CI fingerprints, `json` and baselines are unchanged.
+- `--variant-platforms`, `--variant-configurations` and `--variant-triples` accept comma-separated lists (`Debug,Release`), from the command line and from the configuration file; an unknown package configuration lists the accepted names.
+
+##### Bug Fixes
+
+- With `--report-test-only`, a String Catalog key, a Metal function or an asset that only string literals of test files name, and a stored property that only test files describe through reflection (`print`, `dump`, `Mirror`, ...), are reported as `testOnly` instead of being kept as used. Names written in the app keep them as before; a catalog that belongs only to test targets is test code.
+- A Swift package scanned with a non-debug configuration (`-c release`) no longer silently reads the index store of the debug build, which the swiftbuild build system shares between configurations: the configuration needs its own index store, otherwise the scan stops and names it.
+- The scratch path of a Swift package is left out of the analysis wherever it is (`--scratch-path`, `--build-path`, each variant of `every_variant`, the build behind an index store given with `--index-store-path`), so the checkouts of the dependencies are no longer analyzed as code of the package. A warning says when the scratch path of an index store cannot be found.
+- `every_variant` no longer warns that it cannot tell the platforms of a test target that leaves its platform to its host app, when the other targets give the platforms.
+
 ## 3.29.0 (2026-11-27)
 
 ##### Enhancements

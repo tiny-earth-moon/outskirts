@@ -26,18 +26,21 @@ public struct SourceFileCollector {
     private let indexStorePaths: Set<FilePath>
     private let excludedModules: Set<String>
     private let testModules: Set<String>
+    private let buildDirectories: Set<FilePath>
     private let scanInputs: ScanInputs
     private let logger: ContextualLogger
     private let configuration: Configuration
 
     /// `excludedModules`: the modules of the targets the driver leaves out, which index units name; the names of
     /// `exclude_targets` are left out as module names too. `testModules`: the modules of the test targets, whose own
-    /// source files are marked as test files. `scanInputs`: with `index_built_from`, only the changes to these files
-    /// can make the results out of date.
+    /// source files are marked as test files. `buildDirectories`: the directories the build writes to, such as the
+    /// scratch path of a Swift package, whose files are left out as `index_exclude` leaves files out. `scanInputs`: with
+    /// `index_built_from`, only the changes to these files can make the results out of date.
     public init(
         indexStorePaths: Set<FilePath>,
         excludedModules: Set<String>,
         testModules: Set<String> = [],
+        buildDirectories: Set<FilePath> = [],
         scanInputs: ScanInputs,
         logger: ContextualLogger,
         configuration: Configuration
@@ -45,6 +48,7 @@ public struct SourceFileCollector {
         self.indexStorePaths = indexStorePaths
         self.excludedModules = excludedModules
         self.testModules = testModules
+        self.buildDirectories = buildDirectories
         self.scanInputs = scanInputs
         self.logger = logger
         self.configuration = configuration
@@ -60,6 +64,7 @@ public struct SourceFileCollector {
         let projectRoot = FilePath.makeAbsolute(configuration.projectRoot, relativeTo: currentFilePath)
         let freshness = try configuration.indexBuiltFrom.map { try GitIndexFreshness.read(revision: $0, in: projectRoot) }
         let judgesByGit = freshness != nil
+        let buildDirectories = buildDirectories
 
         let storeResults = try JobPool(jobs: Array(indexStorePaths))
             .flatMap { indexStorePath -> [StoreUnits] in
@@ -84,7 +89,7 @@ public struct SourceFileCollector {
                         mainFiles.append(file)
                     }
 
-                    if !configuration.isIndexExcluded(file) {
+                    if !configuration.isIndexExcluded(file, buildDirectories: buildDirectories) {
                         guard file.exists else {
                             logger.debug("Source file does not exist: \(file.string)")
                             if judgesByGit, !excludedTargets.contains(unit.moduleName) {
@@ -416,7 +421,7 @@ public struct SourceFileCollector {
             indexed: Set(storeResults.flatMap(\.mainFiles)),
             in: projectRoot,
             inputs: scanInputs,
-            isExcluded: configuration.isIndexExcluded
+            isExcluded: { configuration.isIndexExcluded($0, buildDirectories: buildDirectories) }
         )
         logger.debug("index freshness: git \(freshness.revision), \(freshness.changed.count) files changed, \(filesJudgedByDate) files outside the repository checked by date")
 

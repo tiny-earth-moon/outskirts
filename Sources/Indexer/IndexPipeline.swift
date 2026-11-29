@@ -91,6 +91,7 @@ public struct IndexPipeline {
             try XCStringsIndexer(
                 files: plan.xcStringsPaths,
                 modulesByFile: plan.xcStringsModules,
+                testModules: plan.sourceFiles.keys.filter(\.isTestFile).reduce(into: Set<String>()) { $0.formUnion($1.modules) },
                 interfaceBuilderFiles: plan.xibPaths,
                 graph: graph,
                 logger: logger,
@@ -101,7 +102,7 @@ public struct IndexPipeline {
         if configuration.detectUnusedMetalFunctions {
             let projectRoot = configuration.projectRoot
             let root = projectRoot.isEmpty ? FilePath.current : projectRoot.makeAbsolute()
-            try MetalFunctionIndexer(root: root, graph: graph, logger: logger, configuration: configuration).perform()
+            try MetalFunctionIndexer(root: root, buildDirectories: plan.buildDirectories, graph: graph, logger: logger, configuration: configuration).perform()
         }
 
         if configuration.detectsUnusedAssetCatalogSymbols {

@@ -175,6 +175,7 @@
                     schemes: Array(schemes),
                     schemeTargetSDKs: targetSDKs,
                     projectTargetSDKs: projectTargetSDKs,
+                    testTargets: Self.testTargetNames(of: project.targets),
                     projectConfigurations: projectConfigurationNames()
                 )
                 for warning in resolution.warnings {
@@ -213,6 +214,12 @@
                 let scanned = targets.named.subtracting(excluded)
                 return Self.sdks(of: scanned.isEmpty ? targets.named : scanned)
             }
+        }
+
+        /// The names of the test targets, leaving out a name that a target of another kind also has.
+        private static func testTargetNames(of targets: Set<XcodeTarget>) -> Set<String> {
+            let (tests, others) = (targets.filter(\.isTestTarget), targets.filter { !$0.isTestTarget })
+            return Set(tests.map(\.name)).subtracting(others.map(\.name))
         }
 
         /// The SDK names each target supports, by target name.

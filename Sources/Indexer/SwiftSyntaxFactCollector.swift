@@ -97,9 +97,17 @@ struct SwiftSyntaxFactCollector {
             ? StringLiteralCollector.collect(from: multiplexingSyntaxVisitor.syntax)
             : []
 
-        // Assets can be loaded by name, e.g. `Color("AccentColor")` or `UIColor(named: "AccentColor")`.
+        // Assets can be loaded by name, e.g. `Color("AccentColor")` or `UIColor(named: "AccentColor")`. With
+        // `report_test_only`, the names test files load are recorded apart, so that an asset only tests load can be
+        // reported as test-only.
         if collectsAssetNames, !stringLiterals.isEmpty {
-            graph.withLock { $0.addAssetCatalogNameReferences(stringLiterals) }
+            graph.withLock { graph in
+                if configuration.reportTestOnly, sourceFile.isTestFile {
+                    graph.addAssetCatalogNameReferencesInTestFiles(stringLiterals)
+                } else {
+                    graph.addAssetCatalogNameReferences(stringLiterals)
+                }
+            }
         }
 
         if let localizedStringSyntaxVisitor {
@@ -109,6 +117,9 @@ struct SwiftSyntaxFactCollector {
                 graph.withLock { graph in
                     if configuration.localizedStringKeyLiteralMatch {
                         graph.addUsedLocalizedStringKeys(stringLiterals)
+                        if recordsUsesOutsideTestFiles {
+                            graph.addLocalizedStringKeysOutsideTestFiles(stringLiterals)
+                        }
                     } else {
                         graph.addLocalizedStringKeyCandidateLiterals(stringLiterals, file: sourceFile)
                     }
@@ -199,6 +210,12 @@ struct SwiftSyntaxFactCollector {
         #endif
     }()
 
+    /// With `report_test_only`, the String Catalog keys a file outside the test targets uses are recorded apart too, so
+    /// that a key only test files use can be reported as test-only.
+    private var recordsUsesOutsideTestFiles: Bool {
+        configuration.reportTestOnly && !sourceFile.isTestFile
+    }
+
     /// Literals whose parameter type cannot be resolved (callee unknown or not located, argument not matched, generic
     /// subscript parameter, `Dictionary` or `Set` key) are conservatively assumed to be keys, unless the index store
     /// covers them: a record of the file was read and does not describe an older version of it (see
@@ -245,6 +262,9 @@ struct SwiftSyntaxFactCollector {
         graph.withLock {
             $0.addUsedLocalizedStringKeys(keys)
             $0.addHashableKeyedLocalizedStringKeys(hashableKeyedKeys)
+            if recordsUsesOutsideTestFiles {
+                $0.addLocalizedStringKeysOutsideTestFiles(keys, hashableKeyedKeys: hashableKeyedKeys)
+            }
             if visitor.declaresHashableLocalizedType {
                 $0.markHashableLocalizedTypeDeclared()
             }
@@ -282,6 +302,10 @@ struct SwiftSyntaxFactCollector {
         graph.withLock { graph in
             graph.addRuntimeLocalizedStringKeyPrefixes(modulePrefixes, modules: sourceFile.modules)
             graph.addRuntimeLocalizedStringKeyPrefixes(globalPrefixes)
+            if recordsUsesOutsideTestFiles {
+                graph.addRuntimeLocalizedStringKeyPrefixesOutsideTestFiles(modulePrefixes, modules: sourceFile.modules)
+                graph.addRuntimeLocalizedStringKeyPrefixesOutsideTestFiles(globalPrefixes)
+            }
             graph.addUnprefixedRuntimeLocalizedStringKeyLocations(unprefixedLocations)
         }
     }

@@ -82,6 +82,30 @@ final class ConfigCheckCommandTest: XCTestCase {
         XCTAssertTrue(none.stderr.contains("No configuration file"), none.stderr)
     }
 
+    func testExitCodesV2ExitsWithTwoOnAnError() throws {
+        try write(".outskirts.yml", "skip_stdout_results: true\n")
+        XCTAssertEqual(try check(["--exit-codes", "v2"]).status, 2)
+        XCTAssertEqual(try check(["--exit-codes", "v2", "--strict"]).status, 2)
+
+        try write(".outskirts.yml", "strict: [\n")
+        XCTAssertEqual(try check(["--exit-codes", "v2"]).status, 2)
+        XCTAssertEqual(try check([]).status, 1)
+
+        XCTAssertEqual(try check(["--exit-codes", "v2", "--config", "missing.yml"]).status, 2)
+    }
+
+    func testExitCodesV2ExitsWithZeroOnWarningsAndOneWithStrict() throws {
+        try write(".outskirts.yml", "retain_pubic: true\n")
+
+        let warnings = try check(["--exit-codes", "v2"])
+        XCTAssertEqual(warnings.status, 0, warnings.stderr)
+        XCTAssertEqual(warnings.warnings.first, "warning: .outskirts.yml: invalid key 'retain_pubic' (did you mean 'retain_public'?)")
+
+        XCTAssertEqual(try check(["--exit-codes", "v2", "--strict"]).status, 1)
+        XCTAssertEqual(try check([]).status, 1)
+        XCTAssertEqual(try check(["--strict"]).status, 1)
+    }
+
     // MARK: - Private
 
     private struct Output {

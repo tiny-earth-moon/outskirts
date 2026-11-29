@@ -139,17 +139,19 @@ final class UsedDeclarationMarker: SourceGraphMutator {
     }
 
     /// The non-test pass follows no reference located in a test file, nor the retention of a member that only code in
-    /// test files keeps.
+    /// test files keeps, nor the assignments of such a property when the app only assigns it.
     private func follows(_ reference: Reference, in pass: Pass) -> Bool {
         pass == .full || !reference.location.file.isTestFile && !isRetainedForTestsOnly(reference)
     }
 
     private func isRetainedForTestsOnly(_ reference: Reference) -> Bool {
-        guard reference.kind == .retained, !graph.retainedForTestsOnly.isEmpty,
-              let declaration = graph.declaration(withUsr: reference.usr)
+        guard !graph.retainedForTestsOnly.isEmpty,
+              reference.kind == .retained || reference.declarationKind.isVariableKind,
+              let declaration = graph.declaration(withUsr: reference.usr),
+              graph.retainedForTestsOnly.contains(declaration)
         else { return false }
 
-        return graph.retainedForTestsOnly.contains(declaration)
+        return reference.kind == .retained || graph.suppressedAssignOnlyProperties.contains(declaration)
     }
 
     /// Marks test-only the declarations outside test files that the full pass reached and the non-test pass did not,
@@ -157,7 +159,9 @@ final class UsedDeclarationMarker: SourceGraphMutator {
     private func markTestOnly() throws {
         markUsed(nonTestRoots(), in: .nonTest)
         markLivePreviewExpansionsUsed(in: .nonTest)
-        try markAssetCatalogSymbolsUsed(in: .nonTest)
+        let assets = try GeneratedAssetSymbols.assets(in: graph, configuration: configuration)
+        markAssetCatalogSymbolsUsed(assets, in: .nonTest)
+        markAssetsLoadedByNameUsed(assets)
 
         let testOnly = graph.usedDeclarations.filter { !isUsed($0, in: .nonTest) }
         for (declaration, entry) in testOnlyChains(testOnly) {
@@ -165,19 +169,28 @@ final class UsedDeclarationMarker: SourceGraphMutator {
         }
     }
 
-    /// The entry of the chain of each test-only declaration. An entry is a test-only declaration that no other one
-    /// contains or references outside test files; the other declarations of its chain are reached from it, members and
-    /// protocol witnesses included. A cycle that no entry reaches is entered by its first declaration in sort order.
     /// Marks used every generated symbol of an asset that has a used symbol or whose name is referenced as a string,
-    /// as `AssetCatalogSymbolMarker` does after the full pass.
-    private func markAssetCatalogSymbolsUsed(in pass: Pass) throws {
-        for asset in try GeneratedAssetSymbols.assets(in: graph, configuration: configuration)
-            where asset.isReferencedByName || asset.declarations.contains(where: { isUsed($0, in: pass) })
+    /// as `AssetCatalogSymbolMarker` does after the full pass, ignoring the names that only test files reference.
+    private func markAssetCatalogSymbolsUsed(_ assets: [GeneratedAssetSymbols.Asset], in pass: Pass) {
+        for asset in assets
+            where asset.isReferencedByNameOutsideTestFiles || asset.declarations.contains(where: { isUsed($0, in: pass) })
         {
             markUsed(Set(asset.declarations), in: pass)
         }
     }
 
+    /// Marks used, for the full pass, the resource symbol of each asset whose name is referenced as a string, which
+    /// `AssetCatalogSymbolMarker` does after the walks: when only test files load the asset, the resource is
+    /// test-only, the one result of the asset.
+    private func markAssetsLoadedByNameUsed(_ assets: [GeneratedAssetSymbols.Asset]) {
+        for asset in assets where asset.isReferencedByName {
+            graph.markUsed(asset.resource)
+        }
+    }
+
+    /// The entry of the chain of each test-only declaration. An entry is a test-only declaration that no other one
+    /// contains or references outside test files; the other declarations of its chain are reached from it, members and
+    /// protocol witnesses included. A cycle that no entry reaches is entered by its first declaration in sort order.
     private func testOnlyChains(_ testOnly: Set<Declaration>) -> [Declaration: Declaration] {
         var successors: [Declaration: [Declaration]] = [:]
         var reached: Set<Declaration> = []

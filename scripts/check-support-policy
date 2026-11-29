@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""Checks that every place quoting a supported version agrees with support.json.
+
+Usage: scripts/check-support-policy [repository root]. Exit status 1 on any mismatch.
+The swift-tools-version of Package.swift (6.0) is older than the minimum Swift (6.1.2) on purpose:
+it only sets the manifest API level, and raising it is a separate decision. The check pins it
+to support.json and prints a note instead of failing.
+"""
+import json
+import pathlib
+import re
+import sys
+
+root = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else pathlib.Path(__file__).resolve().parent.parent)
+s = json.loads((root / "support.json").read_text())
+errors = []
+
+
+def read(path):
+    try:
+        return (root / path).read_text()
+    except OSError as error:
+        errors.append(f"{path}: cannot read ({error})")
+        return ""
+
+
+def expect(path, needle, what):
+    if needle not in read(path):
+        errors.append(f"{path}: expected {what} `{needle}` (from support.json)")
+
+
+def expect_regex(path, pattern, value, what):
+    found = re.findall(pattern, read(path))
+    if found != [value] * len(found) or not found:
+        errors.append(f"{path}: {what} is {sorted(set(found)) or 'missing'}, support.json says {value}")
+
+
+smin, xmin, xlat = s["swift_minimum"], s["xcode_minimum"], s["xcode_latest"]
+lin, lmin, ubuntu = s["linux_swift_latest"], s["linux_swift_minimum"], s["linux_ubuntu"]
+
+expect_regex("Sources/Shared/SwiftVersion.swift", r'minimumVersion = "([\d.]+)"', smin, "minimumVersion")
+expect_regex("Package.swift", r"swift-tools-version:([\d.]+)", s["swift_tools_version"], "swift-tools-version")
+expect_regex("Package.swift", r"\.macOS\(\.v(\d+)\)", s["macos_minimum"], "macOS platform")
+
+test = ".github/workflows/test.yml"
+expect(test, f"runs-on: {s['xcode_latest_runner']}", "runner")
+expect(test, f"Xcode_{xlat}.app", "Xcode")
+expect(test, f"name: macOS (Xcode {xlat})", "job name")
+expect(test, f"runs-on: {s['xcode_minimum_runner']}", "runner")
+expect(test, f"/Applications/Xcode_{xmin}*.app", "minimum Xcode")
+expect(test, f"name: macOS (Xcode {xmin}, minimum Xcode)", "job name")
+expect(test, f"container: swift:{lin}-noble", "Linux container")
+expect(test, f"container: swift:{lmin}-noble", "minimum Linux container")
+expect(test, f"({smin})", "minimum Swift comment")
+expect_regex(test, r"runs-on: ubuntu-([\d.]+)", ubuntu, "Ubuntu runner")
+
+bottle = ".github/workflows/bottle.yml"
+expect(bottle, f"for tag in {' '.join(s['bottle_tags'])}; do", "bottle tags")
+matrix = re.findall(r"- runner: (\S+)\n\s+xcode: \"([\d.]+)\"\n\s+tag: (\S+)", read(bottle))
+if [m[0] for m in matrix] != s["bottle_runners"] or [m[2] for m in matrix] != s["bottle_tags"]:
+    errors.append(f"{bottle}: bottle matrix is {matrix}, support.json says runners {s['bottle_runners']} and tags {s['bottle_tags']}")
+elif matrix[0][1] != xlat or any(m[1] != xmin for m in matrix[1:]):
+    errors.append(f"{bottle}: bottle Xcode versions {[m[1] for m in matrix]} differ from {xlat} then {xmin}")
+
+requirements = (f"macOS {s['macos_minimum']} or later (`Package.swift`), Swift {smin} or later (checked at every scan) "
+                f"and Xcode {xmin}.0 or later")
+for doc in ("README.md", "docs/getting-started.md"):
+    expect(doc, requirements, "requirements")
+    expect(doc, f"Apple silicon with macOS {s['macos_minimum']} or later", "archive requirement")
+expect("docs/getting-started.md", f"Ubuntu {ubuntu}", "Linux support policy")
+expect("docs/ci.md", f"`container: swift:{lin}-noble`", "Linux container")
+expect("docs/ci.md", f"Xcode {xlat}", "CI Xcode")
+expect("docs/ci.md", f"`swift:{lin}-noble` and `swift:{lmin}-noble` containers on `ubuntu-{ubuntu}`", "CI containers")
+expect("docs/troubleshooting.md", f"Verified on Swift {lin}; the CI also runs the tests on {lmin} (the minimum toolchain)",
+       "known bugs toolchains")
+
+if s["swift_tools_version"] != smin.rsplit(".", 1)[0]:
+    print(f"note: swift-tools-version {s['swift_tools_version']} is older than the minimum Swift {smin} (known, not an error)")
+for error in errors:
+    print(f"error: {error}", file=sys.stderr)
+if errors:
+    sys.exit(1)
+print("Support policy: all versions match support.json")

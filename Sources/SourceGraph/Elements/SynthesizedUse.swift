@@ -18,17 +18,21 @@ public struct SynthesizedUse: Hashable {
     public let kind: Kind
     public let location: Location?
     public let typeName: String?
+    /// The file that describes the value.
+    public let file: SourceFile
 
     public init(kind: Kind, location: Location) {
         self.kind = kind
         self.location = location
         typeName = nil
+        file = location.file
     }
 
-    public init(kind: Kind, typeName: String) {
+    public init(kind: Kind, typeName: String, file: SourceFile) {
         self.kind = kind
         location = nil
         self.typeName = Self.baseTypeName(typeName)
+        self.file = file
     }
 
     /// The nominal type name of a declared type, without optionality, array brackets, generic arguments or module

@@ -14,6 +14,14 @@ enum GeneratedAssetSymbols {
         let name: String?
         let declarations: [Declaration]
         let isReferencedByName: Bool
+        /// Whether its name is referenced as a string outside test files, which only differs from `isReferencedByName`
+        /// with `report_test_only`.
+        let isReferencedByNameOutsideTestFiles: Bool
+
+        /// The resource symbol (e.g. `ColorResource.accent`), on which the asset is reported.
+        var resource: Declaration {
+            declarations.first { $0.parent?.name == kind.resourceTypeName } ?? declarations[0]
+        }
     }
 
     private struct AssetKey: Hashable, Comparable {
@@ -43,11 +51,14 @@ enum GeneratedAssetSymbols {
                 }
 
                 let name = assetNamesByKind[key.kind]?[key.symbolName]
+                let isReferencedByNameOutsideTestFiles = name.map { graph.assetCatalogNameReferences.contains($0) } ?? false
                 assets.append(Asset(
                     kind: key.kind,
                     name: name,
                     declarations: assetSymbols.map(\.0).sorted(),
-                    isReferencedByName: name.map { graph.assetCatalogNameReferences.contains($0) } ?? false
+                    isReferencedByName: isReferencedByNameOutsideTestFiles
+                        || name.map { graph.assetCatalogNameReferencesInTestFiles.contains($0) } ?? false,
+                    isReferencedByNameOutsideTestFiles: isReferencedByNameOutsideTestFiles
                 ))
             }
         }

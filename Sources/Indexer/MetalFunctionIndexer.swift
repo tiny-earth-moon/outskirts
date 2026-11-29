@@ -26,19 +26,23 @@ final class MetalFunctionIndexer {
     ]
 
     private let root: FilePath
+    private let buildDirectories: Set<FilePath>
     private let graph: SourceGraphMutex
     private let logger: ContextualLogger
     private let configuration: Configuration
 
-    required init(root: FilePath, graph: SourceGraphMutex, logger: ContextualLogger, configuration: Configuration) {
+    /// `buildDirectories`: the directories the build writes to, such as the scratch path of a Swift package, which
+    /// hold the Metal sources of the checked out dependencies when they are not hidden, e.g. `--scratch-path build`.
+    required init(root: FilePath, buildDirectories: Set<FilePath> = [], graph: SourceGraphMutex, logger: ContextualLogger, configuration: Configuration) {
         self.root = root
+        self.buildDirectories = buildDirectories
         self.graph = graph
         self.logger = logger.contextualized(with: "metal")
         self.configuration = configuration
     }
 
     func perform() throws {
-        let (files, excludedFiles) = configuration.filterIndexExcluded(from: Self.metalFiles(under: root))
+        let (files, excludedFiles) = configuration.filterIndexExcluded(from: Self.metalFiles(under: root), buildDirectories: buildDirectories)
         excludedFiles.sorted { $0.string < $1.string }.forEach { self.logger.debug("Excluding \($0.string)") }
 
         var declarations: Set<Declaration> = []

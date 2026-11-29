@@ -48,6 +48,22 @@ With `--format agent`, prints at most this many results, a file entirely unused 
 
 See [Output formats: agent](output-formats.md#agent).
 
+### `--enable-rule`
+
+Since 3.30.0.
+
+Turns on a rule by its id, through its configuration key, over the configuration file; repeat the option to give several, e.g. `--enable-rule test-only --enable-rule empty-extension`. `outskirts list-rules` lists the ids.
+
+See [Configuration: Command line and file](configuration.md#command-line-and-file), [Configuration: Rules](configuration.md#rules), [Analysis: Result kinds](analysis.md#result-kinds).
+
+### `--disable-rule`
+
+Since 3.30.0.
+
+Turns off a rule by its id, through its configuration key, over the configuration file; repeat the option to give several. A rule always checked (`unused`, `unused-parameter`, `redundant-protocol`) cannot be turned off.
+
+See [Configuration: Command line and file](configuration.md#command-line-and-file), [Configuration: Rules](configuration.md#rules), [Analysis: Result kinds](analysis.md#result-kinds).
+
 ## Project and build
 
 ### `--project`
@@ -150,13 +166,13 @@ Since 3.28.0.
 
 Key `every_variant` · flag, `--no-every-variant` to switch off · default `false`.
 
-See [Troubleshooting: Every variant (4.0 preview)](troubleshooting.md#every-variant-40-preview), [Roadmap: Published](roadmap.md#published).
+See [Troubleshooting: Every variant (4.0 preview)](troubleshooting.md#every-variant-40-preview), [Roadmap: Published](roadmap.md#published), [Roadmap: Next](roadmap.md#next), [Roadmap: Toward 4.0](roadmap.md#toward-40).
 
 ### `--variant-platforms`
 
 Since 3.28.0.
 
-(4.0 preview) Platforms built by 'every_variant'; empty means the platforms the targets support.
+(4.0 preview) Platforms built by 'every_variant', a list or comma-separated; empty means the platforms the targets support.
 
 Key `variant_platforms` · list of strings · default empty.
 
@@ -166,7 +182,7 @@ See [Troubleshooting: Every variant (4.0 preview)](troubleshooting.md#every-vari
 
 Since 3.28.0.
 
-(4.0 preview) Build configurations built by 'every_variant', or 'all'; empty means Debug.
+(4.0 preview) Build configurations built by 'every_variant', a list or comma-separated, or 'all'; a Swift package accepts debug and release in any case; empty means Debug.
 
 Key `variant_configurations` · list of strings · default empty.
 
@@ -186,7 +202,7 @@ See [Troubleshooting: Every variant (4.0 preview)](troubleshooting.md#every-vari
 
 Since 3.28.0.
 
-(4.0 preview) Target triples built by 'every_variant' for Swift packages.
+(4.0 preview) Target triples built by 'every_variant' for Swift packages, a list or comma-separated.
 
 Key `variant_triples` · list of strings · default empty.
 
@@ -290,7 +306,7 @@ Report only the results in files that changed since this git ref: committed sinc
 
 Key `changed_since` · string · default none.
 
-See [Baselines: Baselines and pull requests](baselines.md#baselines-and-pull-requests), [Roadmap: Published](roadmap.md#published).
+See [Getting started: Exit codes v2](getting-started.md#exit-codes-v2), [Baselines: Baselines and pull requests](baselines.md#baselines-and-pull-requests), [Roadmap: Published](roadmap.md#published).
 
 ### `--changed-lines`
 
@@ -324,7 +340,7 @@ Find redundant open accessibility and classes or members that could be final.
 
 Key `enable_open_final_analysis` · flag, `--no-enable-open-final-analysis` to switch off · default `false`.
 
-See [Analysis: Result kinds](analysis.md#result-kinds), [Analysis: Open and final](analysis.md#open-and-final).
+See [Analysis: Result kinds](analysis.md#result-kinds), [Analysis: Open and final](analysis.md#open-and-final), [Configuration: Rules](configuration.md#rules).
 
 ### `--enable-empty-extension-analysis`
 
@@ -358,7 +374,7 @@ Report the declarations used only by test code, outside the test targets.
 
 Key `report_test_only` · flag, `--no-report-test-only` to switch off · default `false`.
 
-See [Analysis: Result kinds](analysis.md#result-kinds), [Analysis: Test-only declarations](analysis.md#test-only-declarations), [Output formats: agent](output-formats.md#agent).
+See [Analysis: Result kinds](analysis.md#result-kinds), [Analysis: Test-only declarations](analysis.md#test-only-declarations), [Framework conventions and retention: Synthesized uses](framework-conventions.md#synthesized-uses), [Output formats: agent](output-formats.md#agent).
 
 ### `--enable-unassigned-optional-analysis`
 
@@ -374,7 +390,7 @@ Turn off the analysis of unused imports.
 
 Key `disable_unused_import_analysis` · flag, `--no-disable-unused-import-analysis` to switch off · default `false`.
 
-See [Analysis: Unused imports](analysis.md#unused-imports), [Analysis: Mixed Swift and Objective-C targets](analysis.md#mixed-swift-and-objective-c-targets).
+See [Analysis: Unused imports](analysis.md#unused-imports), [Analysis: Mixed Swift and Objective-C targets](analysis.md#mixed-swift-and-objective-c-targets), [Configuration: Rules](configuration.md#rules).
 
 ### `--enable-unused-system-imports`
 
@@ -422,7 +438,7 @@ Find Metal functions that no Swift string literal names, and literals naming a M
 
 Key `detect_unused_metal_functions` · flag, `--no-detect-unused-metal-functions` to switch off · default `false`.
 
-See [Analysis: Result kinds](analysis.md#result-kinds), [Analysis: Metal functions](analysis.md#metal-functions), [Roadmap: Published](roadmap.md#published).
+See [Analysis: Result kinds](analysis.md#result-kinds), [Analysis: Metal functions](analysis.md#metal-functions), [Roadmap: Published](roadmap.md#published), [Configuration: Rules](configuration.md#rules).
 
 ## Localized strings
 
@@ -572,7 +588,7 @@ External protocols that inherit Encodable; the properties and CodingKey enums of
 
 Key `external_encodable_protocols` · list of strings · default empty.
 
-See [Framework conventions and retention: Codable](framework-conventions.md#codable).
+See [Framework conventions and retention: Codable](framework-conventions.md#codable), [Roadmap: Toward 4.0](roadmap.md#toward-40).
 
 ### `--external-codable-protocols`
 
@@ -646,7 +662,7 @@ Output format of the results.
 
 Key `format` · one of `xcode`, `csv`, `json`, `checkstyle`, `codeclimate`, `github-actions`, `github-markdown`, `gitlab-codequality`, `sarif`, `agent` · default `xcode`.
 
-See [Getting started: How a scan works](getting-started.md#how-a-scan-works), [Getting started: Results and messages](getting-started.md#results-and-messages), [Configuration: Command line and file](configuration.md#command-line-and-file), [Output formats](output-formats.md).
+See [Getting started: How a scan works](getting-started.md#how-a-scan-works), [Getting started: Results and messages](getting-started.md#results-and-messages), [Getting started: Commands](getting-started.md#commands), [Configuration: Command line and file](configuration.md#command-line-and-file).
 
 ### `--relative-results`
 
@@ -670,7 +686,7 @@ Also write the formatted results to a file.
 
 Key `write_results` · string · default none.
 
-See [Getting started: Results and messages](getting-started.md#results-and-messages), [Getting started: Exit status](getting-started.md#exit-status), [Configuration: Paths](configuration.md#paths), [Fixing unused String Catalog keys: Options](fix.md#options).
+See [Getting started: Results and messages](getting-started.md#results-and-messages), [Getting started: Exit codes v1 (default)](getting-started.md#exit-codes-v1-default), [Getting started: Exit codes v2](getting-started.md#exit-codes-v2), [Configuration: Paths](configuration.md#paths).
 
 ### `--skip-stdout-results`
 
@@ -678,7 +694,7 @@ Do not print the results to stdout; requires write_results.
 
 Key `skip_stdout_results` · flag, `--no-skip-stdout-results` to switch off · default `false`.
 
-See [Getting started: Results and messages](getting-started.md#results-and-messages), [Getting started: Exit status](getting-started.md#exit-status), [Output formats: Writing to a file](output-formats.md#writing-to-a-file).
+See [Getting started: Results and messages](getting-started.md#results-and-messages), [Getting started: Exit codes v1 (default)](getting-started.md#exit-codes-v1-default), [Getting started: Exit codes v2](getting-started.md#exit-codes-v2), [Output formats: Writing to a file](output-formats.md#writing-to-a-file).
 
 ### `--quiet`
 
@@ -710,7 +726,17 @@ Exit with status 1 if any result is reported.
 
 Key `strict` · flag, `--no-strict` to switch off · default `false`.
 
-See [Getting started: How a scan works](getting-started.md#how-a-scan-works), [Getting started: Exit status](getting-started.md#exit-status), [Continuous integration: Reusing the build](ci.md#reusing-the-build), [Continuous integration: GitHub Actions](ci.md#github-actions).
+See [Getting started: How a scan works](getting-started.md#how-a-scan-works), [Getting started: Commands](getting-started.md#commands), [Getting started: Exit codes v1 (default)](getting-started.md#exit-codes-v1-default), [Getting started: Exit codes v2](getting-started.md#exit-codes-v2).
+
+### `--exit-codes`
+
+Since 3.30.0.
+
+Exit status contract: v1 exits with status 1 on any failure; v2 exits with 1 for findings with strict or strict_baseline, 2 for an invalid configuration, 3 for a project, build, index store, git or external tool failure.
+
+Key `exit_codes` · one of `v1`, `v2` · default `v1`.
+
+See [Getting started: Commands](getting-started.md#commands), [Getting started: Exit status](getting-started.md#exit-status), [Configuration: Checking a configuration file](configuration.md#checking-a-configuration-file), [Fixing unused String Catalog keys: Exit status](fix.md#exit-status).
 
 ### `--disable-update-check`
 
@@ -752,7 +778,7 @@ Exit with status 1 if the baseline holds entries that no longer match; requires 
 
 Key `strict_baseline` · flag, `--no-strict-baseline` to switch off · default `false`.
 
-See [Getting started: Exit status](getting-started.md#exit-status), [Baselines: Options](baselines.md#options), [Baselines: Baseline ratchet](baselines.md#baseline-ratchet), [Roadmap: Published](roadmap.md#published).
+See [Getting started: Exit codes v1 (default)](getting-started.md#exit-codes-v1-default), [Getting started: Exit codes v2](getting-started.md#exit-codes-v2), [Baselines: Options](baselines.md#options), [Baselines: Baseline ratchet](baselines.md#baseline-ratchet).
 
 ## The fix command
 
@@ -780,4 +806,4 @@ Apply although localized string keys built at runtime without a literal prefix m
 
 ## Other commands
 
-`outskirts check-update`, `outskirts clear-cache`, `outskirts config check`, `outskirts config schema` and `outskirts version`: see [Commands](getting-started.md#commands).
+`outskirts check-update`, `outskirts clear-cache`, `outskirts config check`, `outskirts config schema`, `outskirts list-rules` and `outskirts version`: see [Commands](getting-started.md#commands).

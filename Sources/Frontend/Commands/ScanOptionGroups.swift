@@ -1,6 +1,7 @@
 import ArgumentParser
 import Configuration
 import Foundation
+import Shared
 import SystemPackage
 
 /// The default values of the options. A fresh configuration on each access: `Configuration` is a mutable class, so a shared
@@ -47,16 +48,16 @@ struct BuildOptions: ParsableArguments {
     @Flag(inversion: .prefixedNo, help: "(4.0 preview) Build and index every build variant instead of one")
     var everyVariant: Bool?
 
-    @Option(parsing: .upToNextOption, help: "(4.0 preview) Platforms built by --every-variant (default: the platforms the targets support)")
+    @Option(parsing: .upToNextOption, help: "(4.0 preview) Platforms built by --every-variant, repeated or comma-separated (default: the platforms the targets support)")
     var variantPlatforms: [String] = defaultConfiguration.$variantPlatforms.defaultValue
 
-    @Option(parsing: .upToNextOption, help: "(4.0 preview) Build configurations built by --every-variant, or 'all' (default: Debug)")
+    @Option(parsing: .upToNextOption, help: "(4.0 preview) Build configurations built by --every-variant, repeated or comma-separated, or 'all'; a Swift package accepts debug and release in any case (default: Debug)")
     var variantConfigurations: [String] = defaultConfiguration.$variantConfigurations.defaultValue
 
     @Option(parsing: .upToNextOption, help: "(4.0 preview) Sets of compilation conditions built by --every-variant, one variant per set")
     var variantConditions: [String] = defaultConfiguration.$variantConditions.defaultValue
 
-    @Option(parsing: .upToNextOption, help: "(4.0 preview) Target triples built by --every-variant for Swift packages")
+    @Option(parsing: .upToNextOption, help: "(4.0 preview) Target triples built by --every-variant for Swift packages, repeated or comma-separated")
     var variantTriples: [String] = defaultConfiguration.$variantTriples.defaultValue
 
     @Option(help: "Git revision the index store was built from: source files changed since it (per git) are reported as out of date, whatever their modification date")
@@ -132,6 +133,12 @@ struct AnalysisOptions: ParsableArguments {
 
     @Flag(inversion: .prefixedNo, help: "Report Metal functions (kernel, vertex, fragment, [[visible]], [[stitchable]]) of the project's .metal files that no Swift string literal names, and the literals naming a Metal function that no .metal file declares")
     var detectUnusedMetalFunctions: Bool?
+
+    @Option(name: .customLong("enable-rule"), help: "Turn on a rule by its id, through its configuration key, over the configuration file; repeat to give several. 'outskirts list-rules' lists the ids")
+    var enabledRules: [String] = []
+
+    @Option(name: .customLong("disable-rule"), help: "Turn off a rule by its id, through its configuration key, over the configuration file; repeat to give several. A rule always checked cannot be turned off")
+    var disabledRules: [String] = []
 }
 
 struct RetentionOptions: ParsableArguments {
@@ -226,6 +233,9 @@ struct ResultsOptions: ParsableArguments {
 
     @Flag(inversion: .prefixedNo, help: "Exit with non-zero status if any unused code is found")
     var strict: Bool?
+
+    @Option(help: "Exit status contract: 'v1' exits with status 1 on any failure; 'v2' exits with 1 for findings with '--strict' or '--strict-baseline', 2 for an invalid configuration, 3 for a project, build, index store, git or external tool failure (default: v1)")
+    var exitCodes: ExitCodes?
 
     @Option(help: "File path where formatted results are written. A relative path is resolved from '--project-root'.", completion: .file())
     var writeResults: FilePath?

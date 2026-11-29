@@ -89,7 +89,7 @@ Only the scanned Swift source counts as a use of a key. A key read only by Objec
 
 ## Exit status
 
-`fix` exits with status 0 when the run completes, whether or not catalogs were skipped. It exits with status 1 when it fails or refuses to run: an invalid configuration, a scan failure, a partial scan, keys built at runtime with `--apply`, or a failed write. A command line that cannot be parsed, or options that `fix` does not accept (`--setup`, `--write-baseline`, `--prune-baseline`, `--write-results`), exit with 64. See [Getting started: Exit status](getting-started.md#exit-status).
+`fix` exits with status 0 when the run completes, whether or not catalogs were skipped. It exits with status 1 when it fails or refuses to run: an invalid configuration, a scan failure, a partial scan, keys built at runtime with `--apply`, or a failed write. A command line that cannot be parsed, or options that `fix` does not accept (`--setup`, `--write-baseline`, `--prune-baseline`, `--write-results`), exit with 64. With `--exit-codes v2`, a failure exits with 2 for an invalid configuration or a refusal (a partial scan, keys built at runtime with `--apply`), and with 3 for a scan failure or a failed write. See [Getting started: Exit status](getting-started.md#exit-status).
 
 ## Recommended workflow
 

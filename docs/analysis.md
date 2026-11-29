@@ -12,24 +12,26 @@ Beyond simple unreferenced declarations, outskirts can find more subtle cases, d
 
 Each result carries an annotation, which is also the kind you give to `report_exclude` (see [Excluding results](excluding-files.md#excluding-results)).
 
-| Annotation | Enabled by | Section |
-|------------|------------|---------|
-| `unused` | default | [Unused declarations](#unused-declarations) |
-| `assignOnlyProperty` | default | [Assign-only properties](#assign-only-properties) |
-| `unassignedOptionalProperty` | `--enable-unassigned-optional-analysis` | [Unassigned optional properties](#unassigned-optional-properties) |
-| `redundantProtocol` | default | [Redundant protocols](#redundant-protocols) |
-| `redundantPublicAccessibility` | default | [Redundant public accessibility](#redundant-public-accessibility) |
-| `redundantOpenAccessibility` | `--enable-open-final-analysis` | [Open and final](#open-and-final) |
-| `missingFinal` | `--enable-open-final-analysis` | [Open and final](#open-and-final) |
-| `redundantAccessLevel` | `--enable-redundant-access-level-analysis` | [Redundant access levels](#redundant-access-levels) |
-| `emptyExtension` | `--enable-empty-extension-analysis` | [Empty extensions](#empty-extensions) |
-| `superfluousIgnoreCommand` | default | [Superfluous ignore comments](#superfluous-ignore-comments) |
-| `unusedAssetCatalogColor` | `--detect-unused-asset-catalog-colors` | [Asset catalog colors](#asset-catalog-colors) |
-| `unusedAssetCatalogImage` | `--detect-unused-asset-catalog-images` | [Asset catalog images](#asset-catalog-images) |
-| `missingMetalFunction` | `--detect-unused-metal-functions` | [Metal functions](#metal-functions) |
-| `testOnly` | `--report-test-only` | [Test-only declarations](#test-only-declarations) |
+| Annotation | Rule | Enabled by | Section |
+|------------|------|------------|---------|
+| `unused` | `unused`, `unused-import`, `unused-parameter`, `unused-localized-string`, `unused-metal-function` | default; `unused-metal-function`: `--detect-unused-metal-functions` | [Unused declarations](#unused-declarations) |
+| `assignOnlyProperty` | `assign-only-property` | default | [Assign-only properties](#assign-only-properties) |
+| `unassignedOptionalProperty` | `unassigned-optional` | `--enable-unassigned-optional-analysis` | [Unassigned optional properties](#unassigned-optional-properties) |
+| `redundantProtocol` | `redundant-protocol` | default | [Redundant protocols](#redundant-protocols) |
+| `redundantPublicAccessibility` | `redundant-public` | default | [Redundant public accessibility](#redundant-public-accessibility) |
+| `redundantOpenAccessibility` | `redundant-open` | `--enable-open-final-analysis` | [Open and final](#open-and-final) |
+| `missingFinal` | `missing-final` | `--enable-open-final-analysis` | [Open and final](#open-and-final) |
+| `redundantAccessLevel` | `redundant-access-level` | `--enable-redundant-access-level-analysis` | [Redundant access levels](#redundant-access-levels) |
+| `emptyExtension` | `empty-extension` | `--enable-empty-extension-analysis` | [Empty extensions](#empty-extensions) |
+| `superfluousIgnoreCommand` | `superfluous-ignore` | default | [Superfluous ignore comments](#superfluous-ignore-comments) |
+| `unusedAssetCatalogColor` | `unused-asset-color` | `--detect-unused-asset-catalog-colors` | [Asset catalog colors](#asset-catalog-colors) |
+| `unusedAssetCatalogImage` | `unused-asset-image` | `--detect-unused-asset-catalog-images` | [Asset catalog images](#asset-catalog-images) |
+| `missingMetalFunction` | `missing-metal-function` | `--detect-unused-metal-functions` | [Metal functions](#metal-functions) |
+| `testOnly` | `test-only` | `--report-test-only` | [Test-only declarations](#test-only-declarations) |
 
-Unused parameters, imports, localized strings and Metal functions are `unused` results; the JSON `kind` field tells them apart (`var.parameter`, `module`, `localized_string`, `metal_function`), and a `report_exclude` kind can be narrowed with it, e.g. `unused.var.parameter`.
+Unused parameters, imports, localized strings and Metal functions are `unused` results; the JSON `kind` field tells them apart (`var.parameter`, `module`, `localized_string`, `metal_function`), and a `report_exclude` kind can be narrowed with it, e.g. `unused.var.parameter`. Each of them has its own rule.
+
+The rule ids, since 3.30.0, are stable: `outskirts list-rules` lists them, and `--enable-rule` and `--disable-rule` turn a rule on or off, see [Rules](configuration.md#rules). The outputs keep the annotation names.
 
 ## Unused declarations
 
@@ -840,7 +842,11 @@ The second walk also starts from the retained declarations of the app and from e
 
 A declaration that [platform conditional retention](framework-conventions.md#platform-conditionals) keeps only because a platform conditional block of a test file writes its name is retained for the tests alone: the second walk does not start from it, so it is reported when the app does not use it otherwise. When a file of the app writes its name too, it is a root of the second walk. `--explain` names the files that write it.
 
-The members the compiler generates for a type, such as a memberwise initializer, are reached with their type rather than from the retained declarations: when only tests use a type, the declarations that only its generated members reference are links of its chain. With [asset catalog colors](#asset-catalog-colors) or [images](#asset-catalog-images), the generated symbols of an asset are grouped as they are for unused assets: a symbol only tests use is not reported when the app uses another symbol of the asset or loads it by name.
+The same goes for a [String Catalog key](#unused-localized-strings) that only test files use, and for a [Metal function](#metal-functions) that only test files name: retained for the tests alone, each is reported as `testOnly` unless a file of the app uses the key or names the function too. A key of a catalogue that belongs to a test target only is test code, never reported.
+
+With [synthesized uses](framework-conventions.md#synthesized-uses), the stored properties of a value that only test files describe through reflection (`print`, string interpolation, `dump`, ...) are retained for the tests alone too: each is reported as `testOnly` unless a file of the app describes a value of its type or uses the property otherwise.
+
+The members the compiler generates for a type, such as a memberwise initializer, are reached with their type rather than from the retained declarations: when only tests use a type, the declarations that only its generated members reference are links of its chain. With [asset catalog colors](#asset-catalog-colors) or [images](#asset-catalog-images), the generated symbols of an asset are grouped as they are for unused assets: a symbol only tests use is not reported when the app uses another symbol of the asset or loads it by name. An asset that only test files load by name, with a string literal, is reported as `testOnly` on its resource symbol (e.g. `ColorResource.brand`), unless the app uses one of its symbols or loads it by name too; the names of Interface Builder files, Info.plist files and the accent color build setting count as uses by the app.
 
 A typical case is a view that the app no longer shows, kept alive by its snapshot tests alone:
 
@@ -865,4 +871,5 @@ Limits:
 
 - Test files are those of the test targets the project driver knows: SwiftPM test targets (with the test discovery and entry point modules SwiftPM generates for them on Linux), the test targets of the Xcode schemes and the `test_targets` of a generic project configuration. A file compiled into both an app target and a test target is not a test file, so its uses count as uses by the app.
 - With `--exclude-tests` (`exclude_tests`), the test targets are not indexed: nothing is test-only, and the declarations only tests use are reported as `unused`.
+- A String Catalog whose target the project driver does not know (the Xcode and generic drivers do not read the target membership of resources), and every `.metal` file, count as files of the app: a key or a Metal function that only a test target declares and uses is reported as `testOnly`.
 - A declaration whose name is written in an `#if` clause of the app is a root of the second walk, even when the clause names another declaration of the same name (`all`, `shared`), so it is not reported, nor what it references.

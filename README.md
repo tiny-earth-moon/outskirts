@@ -30,6 +30,8 @@ outskirts explores your Xcode project or Swift package, builds a map of what ref
 - **Prebuilt archive**: Apple silicon with macOS 15 or later. Like the bottle, it loads `libIndexStore.dylib` from `/Applications/Xcode.app`, or else from the Command Line Tools.
 - **Linux**: Swift Package Manager projects only, see [Platforms](https://outskirts.dev/docs/getting-started/#platforms).
 
+Support policy: each release is built and tested with the two newest major Xcode versions (Xcode 27 and Xcode 26, the minimum), on a macOS 15 or later host, and on Linux with Ubuntu 24.04 and the newest and minimum Swift toolchains. `support.json` at the root of the repository lists these versions, and the CI checks that the code, workflows and documentation agree with it. The minimum Xcode job runs on `master` and on manual runs, not on every pull request.
+
 ### Homebrew
 
 ```sh
