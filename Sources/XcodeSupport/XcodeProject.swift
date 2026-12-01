@@ -10,6 +10,8 @@ public final class XcodeProject: XcodeProjectlike {
     public let sourceRoot: FilePath
     public let name: String
     public private(set) var targets: Set<XcodeTarget> = []
+    /// The directories of the local Swift packages of the project and of the projects it references.
+    public private(set) var localPackagePaths: Set<FilePath> = []
 
     let xcodeProject: XcodeProj
     let fileElements: FileElementResolver
@@ -99,6 +101,14 @@ public final class XcodeProject: XcodeProjectlike {
         targets = xcodeProject.pbxproj.nativeTargets
             .mapSet { XcodeTarget(project: self, target: $0, logger: logger) }
             .union(subProjects.flatMapSet { $0.targets })
+        localPackagePaths = Self.localPackagePaths(of: xcodeProject.pbxproj, sourceRoot: sourceRoot)
+            .union(subProjects.flatMapSet(\.localPackagePaths))
+    }
+
+    /// The directories of the local Swift packages a project file references, whose paths are relative to the
+    /// directory holding the project.
+    static func localPackagePaths(of pbxproj: PBXProj, sourceRoot: FilePath) -> Set<FilePath> {
+        (pbxproj.rootObject?.localPackages ?? []).mapSet { sourceRoot.pushing(FilePath($0.relativePath)).lexicallyNormalized() }
     }
 
     public func schemes(additionalArguments: [String]) throws -> Set<String> {

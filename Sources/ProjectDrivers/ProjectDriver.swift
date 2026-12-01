@@ -7,10 +7,29 @@ import SystemPackage
 public protocol ProjectDriver {
     func build() throws
     func plan(logger: ContextualLogger) throws -> IndexPlan
+    /// What `build` would run, for `--print-commands`, without building.
+    func buildPlan() throws -> BuildPlan
+}
+
+/// The commands a scan would run to build the project, and the index stores it would then read.
+public struct BuildPlan: Equatable {
+    /// The commands, in order; empty when the build is skipped.
+    public var commands: [[String]]
+    /// Where the index stores would be read, or how they are found.
+    public var indexStores: [String]
+
+    public init(commands: [[String]] = [], indexStores: [String] = []) {
+        self.commands = commands
+        self.indexStores = indexStores
+    }
 }
 
 public extension ProjectDriver {
     func build() throws {}
+
+    func buildPlan() throws -> BuildPlan {
+        BuildPlan()
+    }
 
     func plan(logger _: ContextualLogger) throws -> IndexPlan {
         IndexPlan(sourceFiles: [:])

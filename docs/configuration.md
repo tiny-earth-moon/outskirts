@@ -100,6 +100,12 @@ outskirts config check --config <file> \
 
 It reports on stderr, in the same words as a scan, unknown keys with the closest option, values of the wrong type, invalid `report_exclude` and `retain_attributes` entries, and baseline and output paths a scan would refuse. It prints `<file>: ok` and exits with status 0 when there is nothing to report, and exits with status 1 when it finds a problem or no configuration file. With `--exit-codes v2`, it exits with status 2 on an error (a file that cannot be read, a setting a scan rejects, no configuration file), 0 when it only prints warnings (an unknown key, a value of the wrong type), and 1 on warnings with `--strict`.
 
+With `--check-project`, it also checks the project the file names, without building or reading an index: the `project` exists and is an `.xcodeproj` or `.xcworkspace` (else the current directory has a `Package.swift`, or the `generic_project_config` file exists), every scheme of `schemes` is in the project (unless `skip_schemes_validation`), every target of `exclude_targets` is in the project or package, and every build configuration of `variant_configurations` is in the Xcode project (a package allows `debug`, `release` and `all`). Each mismatch is an error that names the unknown entry, the closest existing one and the existing ones. Reading the schemes runs `xcodebuild -list`.
+
+```sh
+outskirts config check --check-project --exit-codes v2
+```
+
 ## Paths
 
 Relative paths of the file and of the command line are resolved from `--project-root`, not from the directory the command was typed in: `--config`, `--baseline`, `--write-baseline`, `--write-results`, `--index-store-path`, `--json-package-manifest-path`, `--generic-project-config` and `--relative-to`. Globs (`index_exclude`, `report_exclude`, `report_include`, `retain_files`) are relative to the project directory or absolute, see [Excluding files](excluding-files.md).

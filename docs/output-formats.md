@@ -1,5 +1,5 @@
 ---
-description: Every outskirts output format, from Xcode warnings to JSON, CSV, Checkstyle, GitHub, GitLab Code Quality, Code Climate, SARIF and a compact report for coding agents, with their path rules.
+description: Every outskirts output format, from Xcode warnings to JSON, a versioned JSON for tools, CSV, Checkstyle, GitHub, GitLab Code Quality, Code Climate, SARIF and a compact report for coding agents, with their path rules.
 ---
 
 # Output formats
@@ -11,6 +11,7 @@ Select a format with `--format` (`format` in the configuration file). The defaul
 | `xcode` | Xcode build log and terminal, with colors | `--relative-results` |
 | `csv` | Spreadsheets and scripts | `--relative-results` |
 | `json` | Scripts, e.g. `jq` | `--relative-results` |
+| `json-v2` | Editors and tools; recommended for new integrations | always, from the project root |
 | `checkstyle` | Tools that read Checkstyle XML | `--relative-results` |
 | `github-markdown` | Pull request comments and job summaries | `--relative-results` |
 | `github-actions` | GitHub Actions annotations | always |
@@ -21,9 +22,13 @@ Select a format with `--format` (`format` in the configuration file). The defaul
 
 ## Paths
 
-"always" means paths are relative to the project root (or to `--relative-to`) without passing `--relative-results`, because the CI services that read these formats match results to files in the repository. `agent` uses them too, as a coding agent works from the project root and the short paths keep the report small. The other formats report absolute paths unless `--relative-results` (`relative_results`) is passed.
+"always" means paths are relative to the project root (or to `--relative-to`) without passing `--relative-results`, because the CI services that read these formats match results to files in the repository. `agent` uses them too, as a coding agent works from the project root and the short paths keep the report small. `json-v2` is always relative to the project root, which it names in `run.projectRoot`, and ignores `--relative-to`. The other formats report absolute paths unless `--relative-results` (`relative_results`) is passed.
 
 `--relative-to <dir>` (`relative_results_base`) sets the directory the paths are relative to; a relative value is resolved from `--project-root`. In a repository that holds several projects, pass the repository root, e.g. `--relative-to "$GITHUB_WORKSPACE"` on GitHub Actions or `--relative-to "$CI_PROJECT_DIR"` on GitLab CI. With `--project-root pkg`, a result reported as `Sources/Demo/main.swift` becomes `pkg/Sources/Demo/main.swift`.
+
+## Result ids
+
+Since 3.31.0, `sarif`, `gitlab-codequality` and `codeclimate` give each result a stable `id` (`properties.id` in SARIF), such as `p2_twvkac4kjk7kyqjvbhcxddptmaq56d5r`: `p2_` followed by 32 lowercase base32 characters of a SHA-256 of the [rule id](analysis.md#result-kinds) and of the USR of the declaration. It holds neither a path nor a line, so it stays the same in another checkout and when the declaration moves within its file; two results of one declaration get two ids. The USR of a `private` or `fileprivate` declaration depends on its file, so moving such a declaration to another file changes its id. Imports, empty extensions, String Catalog keys and Metal functions, which have no USR, are identified by their name and their file, relative to the project root. Pass an id to [`--explain`](troubleshooting.md#why-a-declaration-is-reported-or-kept) to learn why the result is reported. The id is an extra field: the fingerprints that CI services match results with are unchanged. [`json-v2`](#json-v2) carries it too; the other formats do not.
 
 ## Writing to a file
 
@@ -70,6 +75,46 @@ outskirts scan --format json \
       or .kind == "struct" or .kind == "enum")]'
 ```
 
+## json-v2
+
+Since 3.31.0, a versioned document for editors and tools, described by the JSON Schema [`schemas/output-v2.json`](https://github.com/tiny-earth-moon/outskirts/blob/master/schemas/output-v2.json). It is the recommended format for a new integration; `json` stays as it is.
+
+```json
+{
+  "version" : 2,
+  "run" : {
+    "projectRoot" : "/work/project",
+    "tool" : { "name" : "outskirts", "version" : "3.31.0" }
+  },
+  "results" : [
+    {
+      "id" : "p2_23ujfuotm6z5eyq2tl4mfgzmjny3molz",
+      "rule" : "unused",
+      "message" : "Unused class 'Widget'",
+      "kind" : "class",
+      "name" : "Widget",
+      "accessibility" : "internal",
+      "modifiers" : ["final", "public"],
+      "attributes" : ["MainActor"],
+      "modules" : ["Lib"],
+      "usrs" : ["s:3Lib6WidgetC"],
+      "location" : {
+        "file" : "Sources/Lib/Widget.swift",
+        "line" : 3, "column" : 14
+      },
+      "related" : [],
+      "fixable" : false
+    }
+  ]
+}
+```
+
+- `location.file` is relative to `run.projectRoot`, whatever `--relative-results` and `--relative-to` say, and starts with `..` for a file outside the project root. Two checkouts of a project at different paths give the same document but for `run`.
+- `id` is the stable [result id](#result-ids); `rule` is one of the ids that `outskirts list-rules` prints.
+- `related` lists the conformances of a redundant protocol, each with its `message` and `location`; it is empty for the other rules. An unused asset catalog color or image also has an `asset`, with the asset `name` and its `paths`.
+- `fixable` says whether [`outskirts fix`](fix.md) removes the result.
+- Results are sorted by file, line, column, rule and id. A field may be added within version 2; a change that can break a reader raises `version`.
+
 ## csv
 
 One header line, `Kind,Name,Modifiers,Attributes,Accessibility,IDs,Location,Hints`, then one line per result. Fields are quoted as described by RFC 4180. A field that starts with `=`, `+`, `-`, `@`, a tab or a carriage return, such as the name of an operator (`==(_:_:)`), is prefixed with an apostrophe (`'==(_:_:)`) so that spreadsheet apps do not read it as a formula.
@@ -98,7 +143,7 @@ A [Code Quality](https://docs.gitlab.com/ci/testing/code_quality/) report, which
 
 ## codeclimate
 
-Code Climate JSON issues, each with a `check_name` (the result annotation), a `description`, a `fingerprint`, a `location` and a severity. The fingerprint is a SHA-256 of the rule and the ids of the declaration, the same as the SARIF one: two results of one declaration get two fingerprints, and it holds no path, so it stays the same from one scan and one machine to the next. The location gives the line of the declaration as both `begin` and `end`.
+Code Climate JSON issues, each with a `check_name` (the result annotation), a `description`, a `fingerprint`, a stable [`id`](#result-ids), a `location` and a severity. The fingerprint is a SHA-256 of the rule and the ids of the declaration, the same as the SARIF one: two results of one declaration get two fingerprints, and it holds no path, so it stays the same from one scan and one machine to the next. The location gives the line of the declaration as both `begin` and `end`.
 
 ## agent
 

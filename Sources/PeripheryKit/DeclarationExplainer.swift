@@ -16,8 +16,8 @@ public struct DeclarationExplainer {
         self.configuration = configuration
     }
 
-    /// The explanations of the declarations matching each query: a name (`draw()`, `draw` or `Beta.draw()`), a USR, or
-    /// a `file:line` (or `file:line:column`) location.
+    /// The explanations of the declarations matching each query: a name (`draw()`, `draw` or `Beta.draw()`), a USR, a
+    /// result id (`p2_…`), or a `file:line` (or `file:line:column`) location.
     public func explain(_ queries: [String]) -> String {
         queries.map(explain(query:)).joined(separator: "\n\n")
     }
@@ -36,6 +36,13 @@ public struct DeclarationExplainer {
     private func declarations(matching query: String) -> [Declaration] {
         if let declaration = graph.declaration(withUsr: query) {
             return [declaration]
+        }
+
+        if query.hasPrefix(ResultId.prefix) {
+            // A result id hashes its rule with the USRs: the declaration is found by trying every rule.
+            return graph.allDeclarations.filter { declaration in
+                RuleIdentifier.allCases.contains { ResultId.id(rule: $0, usrs: declaration.usrs) == query }
+            }.sorted()
         }
 
         if let match = query.wholeMatch(of: #/(.+\.swift):(\d+)(?::(\d+))?/#), let line = Int(match.output.2) {

@@ -100,6 +100,7 @@ final class SarifFormatter: OutputFormatter {
             "locations": [["physicalLocation": physicalLocation(declarationLocation)]],
             "partialFingerprints": [Self.fingerprintKey: fingerprint(of: result)],
             "properties": [
+                "id": result.id,
                 "kind": declarationKind(from: result.declaration),
                 "accessibility": result.declaration.accessibility.value.rawValue,
                 "modules": declarationLocation.file.modules.sorted(),

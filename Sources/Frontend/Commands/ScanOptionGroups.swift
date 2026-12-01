@@ -40,6 +40,9 @@ struct BuildOptions: ParsableArguments {
     @Flag(inversion: .prefixedNo, help: "Skip the project build step")
     var skipBuild: Bool?
 
+    @Flag(help: "Print the build commands the scan would run and the index stores it would read, then exit without building, indexing or analyzing. The configuration is validated first; read-only queries such as 'xcodebuild -list' or 'swift build --show-bin-path' may still run to resolve the plan")
+    var printCommands: Bool = false
+
     @Flag(inversion: .prefixedNo, help: "Fail the scan when a source file is newer than its index data, instead of warning")
     var strictIndex: Bool?
 
@@ -243,7 +246,7 @@ struct ResultsOptions: ParsableArguments {
     @Flag(inversion: .prefixedNo, help: "Do not print the results to stdout. Requires '--write-results'")
     var skipStdoutResults: Bool?
 
-    @Option(help: "Explain why a declaration is reported, used or retained. Accepts a name (e.g. 'draw()' or 'Beta.draw()'), a USR or a 'file:line' location; repeat the option to explain several")
+    @Option(help: "Explain why a declaration is reported, used or retained. Accepts a name (e.g. 'draw()' or 'Beta.draw()'), a USR, a result id ('p2_…') or a 'file:line' location; repeat the option to explain several")
     var explain: [String] = []
 
     @Option(help: "With '--format agent', the maximum number of results to print; the report then ends with the number of results left out (default: every result)")
@@ -262,6 +265,9 @@ struct BaselineOptions: ParsableArguments {
 
     @Flag(inversion: .prefixedNo, help: "Exit with non-zero status (1, like '--strict') if the baseline holds entries that no longer match any result. Requires '--baseline'. Not applied when '--prune-baseline' removes the entries")
     var strictBaseline: Bool?
+
+    @Option(help: "Version of a new baseline file written by '--write-baseline': 2 keys the entries by declaration, 3 by result id, which includes the rule. A baseline given to '--baseline' keeps its version; 'outskirts baseline migrate' converts it to 3 (default: 2)")
+    var baselineFormat: BaselineFormat?
 }
 
 struct LocalizedStringOptions: ParsableArguments {

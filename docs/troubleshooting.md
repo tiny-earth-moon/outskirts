@@ -10,7 +10,7 @@ Most surprising results come from what the index store saw, or did not see. This
 
 Since 3.22.0.
 
-`--explain` tells why a declaration is reported, used or retained. It takes a name (`draw()`, `draw` or `Beta.draw()`), a USR or a `file:line` location, can be repeated, and prints its explanation before the results:
+`--explain` tells why a declaration is reported, used or retained. It takes a name (`draw()`, `draw` or `Beta.draw()`), a USR, a [result id](output-formats.md#result-ids) (`p2_…`, since 3.31.0) or a `file:line` location, can be repeated, and prints its explanation before the results:
 
 ```
 outskirts scan --explain 'Beta.draw()'
@@ -106,7 +106,7 @@ Platform conditions (`#if os(...)`, `canImport(...)` and the like) are handled d
 
 Each variant gets its own DerivedData or scratch path, so the build time and disk use grow with the number of variants. The scan fails when the SDK of a requested platform is not installed. Outside Debug, outskirts builds with `ENABLE_TESTABILITY=YES` (Xcode) or `-enable-testing` (Swift packages) so that the index sees every reference.
 
-Code under an `#if` that no variant compiles is still reported: add the variant that compiles it. With [`--index-store-path`](options.md#--index-store-path) or [`--derived-data-path`](options.md#--derived-data-path), `every_variant` is ignored and the given stores are scanned as they are. [`fix`](fix.md) does not accept `every_variant` scans yet.
+Code under an `#if` that no variant compiles is still reported: add the variant that compiles it. With [`--index-store-path`](options.md#--index-store-path) or [`--derived-data-path`](options.md#--derived-data-path), `every_variant` is ignored and the given stores are scanned as they are.
 
 ## Scanning several platforms or configurations
 
@@ -195,6 +195,8 @@ outskirts scan --skip-build \
 ## No index store found
 
 With `--skip-build`, outskirts looks for the index store of the last build and lists the locations it tried when it finds none. Build the project first with the same build options, or give the location with `--index-store-path`, see [Finding the index store](getting-started.md#finding-the-index-store).
+
+`scan --print-commands` prints the build commands a scan would run and the index stores it would read, without building: run it in CI to check the plan, or to rebuild the index store yourself with the same commands.
 
 ## A declaration used only by a target that was not built
 

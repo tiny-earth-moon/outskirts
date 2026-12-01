@@ -35,7 +35,7 @@ final class PubliclyAccessibleRetainer: SourceGraphMutator {
         }
 
         let reason = RetentionReason(Self.self, configuration.retainPublic ? "retain_public" : "retain_public_modules")
-        declarationsToRetain.forEach { graph.markRetained($0, reason: reason) }
+        declarationsToRetain.forEach { retain($0, reason: reason) }
 
         // Enum cases inherit the accessibility of the enum.
         declarationsToRetain
@@ -43,6 +43,17 @@ final class PubliclyAccessibleRetainer: SourceGraphMutator {
             .filter { $0.kind == .enum }
             .flatMap(\.declarations)
             .filter { $0.kind == .enumelement }
-            .forEach { graph.markRetained($0, reason: RetentionReason(Self.self, "\(reason.detail ?? ""), case of a public enum")) }
+            .forEach { retain($0, reason: RetentionReason(Self.self, "\(reason.detail ?? ""), case of a public enum")) }
+    }
+
+    /// With `report_test_only`, the public declarations of a module whose consumers are all scanned stay retained, but
+    /// only their uses count: one that only test code uses is test-only.
+    private func retain(_ declaration: Declaration, reason: @autoclosure () -> RetentionReason) {
+        let modules = declaration.location.file.modules
+        if configuration.reportTestOnly, !modules.isEmpty, modules.isSubset(of: graph.modulesWithIndexedConsumers) {
+            graph.markRetainedAsPublicOnly(declaration, reason: reason())
+        } else {
+            graph.markRetained(declaration, reason: reason())
+        }
     }
 }

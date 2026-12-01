@@ -78,6 +78,7 @@ extension Configuration {
         "write_baseline": "Write the results to a baseline file, keeping the entries of baseline.",
         "prune_baseline": "Rewrite the baseline file keeping only the entries that still match a result; requires baseline.",
         "strict_baseline": "Exit with status 1 if the baseline holds entries that no longer match; requires baseline.",
+        "baseline_format": "Version of a new baseline file written by write_baseline: 2 keys the entries by declaration, 3 by result id, which includes the rule. A baseline that is read keeps its version; 'outskirts baseline migrate' converts it to 3.",
         "write_results": "Also write the formatted results to a file.",
         "skip_stdout_results": "Do not print the results to stdout; requires write_results.",
         "generic_project_config": "Project configuration file for other build systems.",

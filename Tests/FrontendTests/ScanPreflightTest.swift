@@ -16,7 +16,7 @@ final class ScanPreflightTest: XCTestCase {
     }
 
     func testOutputFormatRequirements_forceRelativeResultsForTheFormatsThatNeedThem() {
-        for format in [OutputFormat.githubActions, .gitlabCodeQuality, .codeclimate] {
+        for format in [OutputFormat.githubActions, .gitlabCodeQuality, .codeclimate, .jsonV2] {
             XCTAssertTrue(relativeResults(afterPreflightWith: format), "\(format)")
         }
     }
@@ -54,6 +54,13 @@ final class ScanPreflightTest: XCTestCase {
         XCTAssertEqual(warnings(relativeResults: true, relativeTo: "/base"), [])
         XCTAssertEqual(warnings(format: .githubActions, relativeTo: "/base"), [])
         XCTAssertEqual(warnings(), [])
+    }
+
+    func testRelativeToWithJsonV2IsReportedAsIgnored() {
+        XCTAssertEqual(warnings(format: .jsonV2, relativeTo: "/base"), [
+            "'--relative-to' is ignored with '--format json-v2', whose paths are always relative to the project root.",
+        ])
+        XCTAssertEqual(warnings(format: .jsonV2), [])
     }
 
     func testProjectAndGenericProjectConfigTogetherReportTheOneThatIsUsed() {

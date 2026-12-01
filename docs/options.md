@@ -32,13 +32,19 @@ Configuration file. A relative path is resolved from `--project-root`. Default: 
 
 See [Configuration: The configuration file](configuration.md#the-configuration-file), [Configuration: Command line and file](configuration.md#command-line-and-file), [Configuration: Paths](configuration.md#paths).
 
+### `--print-commands`
+
+Since 3.31.0.
+
+Prints the build commands the scan would run (`swift build` or `xcodebuild`, one per scheme and variant) and the index stores it would read, then exits without building, indexing or analyzing. The configuration is checked first, so a mistake still exits with its usual status. Read-only queries such as `xcodebuild -list` or `swift build --show-bin-path` may still run to resolve the plan.
+
 ### `--explain`
 
 Since 3.22.0.
 
-Explains why a declaration is reported, used or retained, before the results. Accepts a name (`draw()`, `draw` or `Beta.draw()`), a USR or a `file:line` location; repeat the option to explain several declarations, e.g. `--explain 'draw()' --explain Sources/Kit/Shape.swift:12`.
+Explains why a declaration is reported, used or retained, before the results. Accepts a name (`draw()`, `draw` or `Beta.draw()`), a USR, a result id (`p2_…`, since 3.31.0) or a `file:line` location; repeat the option to explain several declarations, e.g. `--explain 'draw()' --explain Sources/Kit/Shape.swift:12`.
 
-See [Analysis: Test-only declarations](analysis.md#test-only-declarations), [Troubleshooting: Why a declaration is reported or kept](troubleshooting.md#why-a-declaration-is-reported-or-kept).
+See [Analysis: Test-only declarations](analysis.md#test-only-declarations), [Output formats: Result ids](output-formats.md#result-ids), [Troubleshooting: Why a declaration is reported or kept](troubleshooting.md#why-a-declaration-is-reported-or-kept), [Roadmap: Published](roadmap.md#published).
 
 ### `--max-results`
 
@@ -54,7 +60,7 @@ Since 3.30.0.
 
 Turns on a rule by its id, through its configuration key, over the configuration file; repeat the option to give several, e.g. `--enable-rule test-only --enable-rule empty-extension`. `outskirts list-rules` lists the ids.
 
-See [Configuration: Command line and file](configuration.md#command-line-and-file), [Configuration: Rules](configuration.md#rules), [Analysis: Result kinds](analysis.md#result-kinds).
+See [Configuration: Command line and file](configuration.md#command-line-and-file), [Configuration: Rules](configuration.md#rules), [Analysis: Result kinds](analysis.md#result-kinds), [Roadmap: Published](roadmap.md#published).
 
 ### `--disable-rule`
 
@@ -62,7 +68,7 @@ Since 3.30.0.
 
 Turns off a rule by its id, through its configuration key, over the configuration file; repeat the option to give several. A rule always checked (`unused`, `unused-parameter`, `redundant-protocol`) cannot be turned off.
 
-See [Configuration: Command line and file](configuration.md#command-line-and-file), [Configuration: Rules](configuration.md#rules), [Analysis: Result kinds](analysis.md#result-kinds).
+See [Configuration: Command line and file](configuration.md#command-line-and-file), [Configuration: Rules](configuration.md#rules), [Analysis: Result kinds](analysis.md#result-kinds), [Roadmap: Published](roadmap.md#published).
 
 ## Project and build
 
@@ -120,6 +126,8 @@ Do not check that the schemes exist.
 
 Key `skip_schemes_validation` · flag, `--no-skip-schemes-validation` to switch off · default `false`.
 
+See [Configuration: Checking a configuration file](configuration.md#checking-a-configuration-file).
+
 ### `--index-store-path`
 
 Index store paths, relative to the project root; implies skip_build.
@@ -166,7 +174,7 @@ Since 3.28.0.
 
 Key `every_variant` · flag, `--no-every-variant` to switch off · default `false`.
 
-See [Troubleshooting: Every variant (4.0 preview)](troubleshooting.md#every-variant-40-preview), [Roadmap: Published](roadmap.md#published), [Roadmap: Next](roadmap.md#next), [Roadmap: Toward 4.0](roadmap.md#toward-40).
+See [Troubleshooting: Every variant (4.0 preview)](troubleshooting.md#every-variant-40-preview), [Roadmap: Published](roadmap.md#published), [Fixing unused String Catalog keys: Partial scans](fix.md#partial-scans), [Roadmap: Next](roadmap.md#next).
 
 ### `--variant-platforms`
 
@@ -186,7 +194,7 @@ Since 3.28.0.
 
 Key `variant_configurations` · list of strings · default empty.
 
-See [Troubleshooting: Every variant (4.0 preview)](troubleshooting.md#every-variant-40-preview).
+See [Troubleshooting: Every variant (4.0 preview)](troubleshooting.md#every-variant-40-preview), [Configuration: Checking a configuration file](configuration.md#checking-a-configuration-file).
 
 ### `--variant-conditions`
 
@@ -232,7 +240,7 @@ Project configuration file for other build systems.
 
 Key `generic_project_config` · string · default none.
 
-See [Configuration: Paths](configuration.md#paths), [Troubleshooting: Index data restored from another checkout](troubleshooting.md#index-data-restored-from-another-checkout).
+See [Configuration: Paths](configuration.md#paths), [Troubleshooting: Index data restored from another checkout](troubleshooting.md#index-data-restored-from-another-checkout), [Configuration: Checking a configuration file](configuration.md#checking-a-configuration-file).
 
 ### `--cache-max-age-days`
 
@@ -258,7 +266,7 @@ Targets to exclude from indexing, by target or module name. A name that matches 
 
 Key `exclude_targets` · list of strings · default empty.
 
-See [Excluding files: Excluding indexed files](excluding-files.md#excluding-indexed-files), [Configuration: Validation](configuration.md#validation), [Fixing unused String Catalog keys: Partial scans](fix.md#partial-scans), [Troubleshooting: Index data missing a target or a platform](troubleshooting.md#index-data-missing-a-target-or-a-platform).
+See [Excluding files: Excluding indexed files](excluding-files.md#excluding-indexed-files), [Configuration: Validation](configuration.md#validation), [Configuration: Checking a configuration file](configuration.md#checking-a-configuration-file), [Fixing unused String Catalog keys: Partial scans](fix.md#partial-scans).
 
 ### `--exclude-tests`
 
@@ -500,7 +508,7 @@ Modules whose public declarations are retained, for packages that mix libraries 
 
 Key `retain_public_modules` · list of strings · default empty.
 
-See [Getting started: Quick start](getting-started.md#quick-start), [Framework conventions and retention: SPI](framework-conventions.md#spi).
+See [Getting started: Quick start](getting-started.md#quick-start), [Framework conventions and retention: SPI](framework-conventions.md#spi), [Analysis: Test-only declarations](analysis.md#test-only-declarations).
 
 ### `--no-retain-spi`
 
@@ -660,7 +668,7 @@ See [Framework conventions and retention: Retaining by attribute](framework-conv
 
 Output format of the results.
 
-Key `format` · one of `xcode`, `csv`, `json`, `checkstyle`, `codeclimate`, `github-actions`, `github-markdown`, `gitlab-codequality`, `sarif`, `agent` · default `xcode`.
+Key `format` · one of `xcode`, `csv`, `json`, `json-v2`, `checkstyle`, `codeclimate`, `github-actions`, `github-markdown`, `gitlab-codequality`, `sarif`, `agent` · default `xcode`.
 
 See [Getting started: How a scan works](getting-started.md#how-a-scan-works), [Getting started: Results and messages](getting-started.md#results-and-messages), [Getting started: Commands](getting-started.md#commands), [Configuration: Command line and file](configuration.md#command-line-and-file).
 
@@ -670,7 +678,7 @@ Report paths relative to the project root, or to relative_results_base.
 
 Key `relative_results` · flag, `--no-relative-results` to switch off · default `false`.
 
-See [Getting started: How a scan works](getting-started.md#how-a-scan-works), [Output formats](output-formats.md), [Output formats: Paths](output-formats.md#paths), [Continuous integration: Reusing the build](ci.md#reusing-the-build).
+See [Getting started: How a scan works](getting-started.md#how-a-scan-works), [Output formats](output-formats.md), [Output formats: Paths](output-formats.md#paths), [Output formats: json-v2](output-formats.md#json-v2).
 
 ### `--relative-to`
 
@@ -678,7 +686,7 @@ Directory the result paths are relative to when relative_results is in effect.
 
 Key `relative_results_base` · string · default none.
 
-See [Configuration: Paths](configuration.md#paths), [Output formats: Paths](output-formats.md#paths), [Continuous integration: Reusing the build](ci.md#reusing-the-build), [Continuous integration: GitLab CI](ci.md#gitlab-ci).
+See [Configuration: Paths](configuration.md#paths), [Output formats: Paths](output-formats.md#paths), [Output formats: json-v2](output-formats.md#json-v2), [Continuous integration: Reusing the build](ci.md#reusing-the-build).
 
 ### `--write-results`
 
@@ -736,7 +744,7 @@ Exit status contract: v1 exits with status 1 on any failure; v2 exits with 1 for
 
 Key `exit_codes` · one of `v1`, `v2` · default `v1`.
 
-See [Getting started: Commands](getting-started.md#commands), [Getting started: Exit status](getting-started.md#exit-status), [Configuration: Checking a configuration file](configuration.md#checking-a-configuration-file), [Fixing unused String Catalog keys: Exit status](fix.md#exit-status).
+See [Getting started: Commands](getting-started.md#commands), [Getting started: Exit status](getting-started.md#exit-status), [Configuration: Checking a configuration file](configuration.md#checking-a-configuration-file), [Baselines: Version 3 and baseline migrate](baselines.md#version-3-and-baseline-migrate).
 
 ### `--disable-update-check`
 
@@ -754,7 +762,7 @@ Baseline file whose entries are hidden from the results.
 
 Key `baseline` · string · default none.
 
-See [Getting started: How a scan works](getting-started.md#how-a-scan-works), [Configuration: Paths](configuration.md#paths), [Baselines: Options](baselines.md#options), [Baselines: Baseline ratchet](baselines.md#baseline-ratchet).
+See [Getting started: How a scan works](getting-started.md#how-a-scan-works), [Getting started: Commands](getting-started.md#commands), [Configuration: Paths](configuration.md#paths), [Baselines: Options](baselines.md#options).
 
 ### `--write-baseline`
 
@@ -770,7 +778,7 @@ Rewrite the baseline file keeping only the entries that still match a result; re
 
 Key `prune_baseline` · flag, `--no-prune-baseline` to switch off · default `false`.
 
-See [Baselines: Options](baselines.md#options), [Baselines: File format](baselines.md#file-format), [Baselines: Baseline ratchet](baselines.md#baseline-ratchet), [Fixing unused String Catalog keys: Options](fix.md#options).
+See [Baselines: Options](baselines.md#options), [Baselines: File format](baselines.md#file-format), [Baselines: Version 3 and baseline migrate](baselines.md#version-3-and-baseline-migrate), [Baselines: Baseline ratchet](baselines.md#baseline-ratchet).
 
 ### `--strict-baseline`
 
@@ -778,7 +786,17 @@ Exit with status 1 if the baseline holds entries that no longer match; requires 
 
 Key `strict_baseline` · flag, `--no-strict-baseline` to switch off · default `false`.
 
-See [Getting started: Exit codes v1 (default)](getting-started.md#exit-codes-v1-default), [Getting started: Exit codes v2](getting-started.md#exit-codes-v2), [Baselines: Options](baselines.md#options), [Baselines: Baseline ratchet](baselines.md#baseline-ratchet).
+See [Getting started: Exit codes v1 (default)](getting-started.md#exit-codes-v1-default), [Getting started: Exit codes v2](getting-started.md#exit-codes-v2), [Baselines: Options](baselines.md#options), [Baselines: Version 3 and baseline migrate](baselines.md#version-3-and-baseline-migrate).
+
+### `--baseline-format`
+
+Since 3.31.0.
+
+Version of a new baseline file written by write_baseline: 2 keys the entries by declaration, 3 by result id, which includes the rule. A baseline that is read keeps its version; 'outskirts baseline migrate' converts it to 3.
+
+Key `baseline_format` · one of `2`, `3` · default `2`.
+
+See [Baselines: Options](baselines.md#options), [Baselines: Version 3 and baseline migrate](baselines.md#version-3-and-baseline-migrate).
 
 ## The fix command
 

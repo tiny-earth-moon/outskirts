@@ -1,3 +1,19 @@
+## 3.31.0 (2026-12-01)
+
+##### Enhancements
+
+- Stable result ids: `sarif` (`properties.id`), `gitlab-codequality` and `codeclimate` give each result an `id` such as `p2_twvkac4kjk7kyqjvbhcxddptmaq56d5r`, derived from its rule and declaration, with no path or line, so it stays the same in another checkout. `--explain` accepts it. Fingerprints, `ruleId` and the other formats are unchanged; see "Result ids" in the output formats guide.
+- `--format json-v2` (`format: json-v2`): a versioned JSON report with a `run` object, the stable `id` of each result, its rule, and locations relative to the project root, sorted for stable diffs. The schema is `schemas/output-v2.json`. `json` is unchanged.
+- Version 3 baselines: entries match results by `id` and rule only, so a `redundant-public` entry no longer hides an `unused` result of the same declaration. A baseline keeps its version when rewritten; `--baseline-format 3` (`baseline_format: 3`) writes new files in version 3, the default stays 2. `outskirts baseline migrate --baseline <file>` converts a version 1 or 2 baseline under the current analysis, drops stale entries and lists them; it is a dry run unless `--apply` is given.
+- With `--report-test-only`, an Xcode project that depends on local Swift packages also reads their SwiftPM index stores: code of the package modules that only the package tests use is reported as `testOnly`, and `retain_public` no longer hides test-only code in modules whose consumers are all scanned. An ignore comment that hides a test-only result is no longer reported as superfluous. Without `--report-test-only`, scans are unchanged.
+- `scan --print-commands` loads and checks the configuration, then prints the build commands the scan would run and the index stores it would read, without building or analyzing; it says why no build runs with `--skip-build`, `--index-store-path` or `--derived-data-path`. Exit code 0 unless the configuration is refused.
+- `config check --check-project` also checks, without building, that the project exists and is of the right kind and that every scheme, excluded target and variant configuration you name exists (Xcode), or that the package exists and its excluded targets are in `swift package describe` (SwiftPM). Each mismatch is an error naming the entry, the closest match and the existing ones. The default stays file-only.
+- `fix` accepts `every_variant` scans, which merge the index of every variant, so a declaration used by any variant is kept. An Xcode project is still a partial scan (only the listed schemes are built) and needs `--allow-partial-scan`.
+
+##### Bug Fixes
+
+- When one source file is compiled for several variants or platforms and an extension is written on a typealias that resolves differently in each, every reference went to one extension and the others were reported as unused. References to extensions are now resolved through their module-qualified identity, so each extension is used.
+
 ## 3.30.0 (2026-11-29)
 
 ##### Enhancements

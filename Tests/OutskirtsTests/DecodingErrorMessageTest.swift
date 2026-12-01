@@ -46,7 +46,7 @@ final class DecodingErrorMessageTest: XCTestCase {
     }
 
     func testInvalidBaselineFailsWithAReadableMessage() throws {
-        for json in ["{}", #"{"v1": {"usrs": "a"}}"#, "not json"] {
+        for json in ["{}", #"{"v1": {"usrs": "a"}}"#, #"{"version": 4, "entries": []}"#, #"{"version": 3}"#, "not json"] {
             let file = try write(json)
 
             XCTAssertThrowsError(try Baseline.load(from: file), json) { error in

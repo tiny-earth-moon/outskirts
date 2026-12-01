@@ -83,7 +83,7 @@ public enum ScanResultBuilder {
                 .filter { _, kind in kind == .declaration }
                 .keys
                 .filter { decl in
-                    hasReferencesFromNonIgnoredCode(decl, graph: graph)
+                    hasReferencesFromNonIgnoredCode(decl, graph: graph, outsideTestFilesOnly: configuration.reportTestOnly)
                         && !graph.suppressedAssignOnlyProperties.contains(decl)
                         && !graph.suppressedRedundantProtocols.contains(decl)
                 }
@@ -113,7 +113,8 @@ public enum ScanResultBuilder {
             .filter { result in
                 guard !result.declaration.isImplicit,
                       !result.declaration.kind.isAccessorKind,
-                      !graph.ignoredDeclarations.contains(result.declaration)
+                      !graph.ignoredDeclarations.contains(result.declaration),
+                      !graph.isUnreported(result.declaration.location.file)
                 else { return false }
 
                 // The generic parameter of a type may be a phantom type, which marks a specialization
@@ -138,21 +139,30 @@ public enum ScanResultBuilder {
             }
     }
 
-    /// A declaration retained for the tests alone is still reported as test-only.
+    /// A declaration retained for the tests alone, or by `retain_public` alone in a module whose consumers are all
+    /// scanned, is still reported as test-only.
     private static func isRetainedForTestsOnly(_ result: ScanResult, graph: SourceGraph) -> Bool {
         guard case .testOnly = result.annotation else { return false }
 
-        return graph.retainedForTestsOnly.contains(result.declaration)
+        return graph.retainedForTestsOnly.contains(result.declaration) || graph.retainedAsPublicOnly.contains(result.declaration)
     }
 
     /// Checks if a declaration has references from code that is not part of the command ignored set.
     /// This indicates that the declaration would have been marked as used even without the ignore command.
-    private static func hasReferencesFromNonIgnoredCode(_ decl: Declaration, graph: SourceGraph) -> Bool {
+    /// With `report_test_only`, the declaration of a file outside the test targets would be test-only without the
+    /// command unless the app uses it: only the references outside test files, from declarations that are not
+    /// test-only, count.
+    private static func hasReferencesFromNonIgnoredCode(_ decl: Declaration, graph: SourceGraph, outsideTestFilesOnly: Bool) -> Bool {
         let references = graph.references(to: decl)
         let isProtocolMember = decl.parent?.kind == .protocol
+        let outsideTestFilesOnly = outsideTestFilesOnly && !decl.location.file.isTestFile
 
         for ref in references {
             guard ref.kind != .retained, let parent = ref.parent else { continue }
+
+            if outsideTestFilesOnly, ref.location.file.isTestFile || graph.testOnlyEntries[parent] != nil {
+                continue
+            }
 
             // Protocol members naturally accumulate related references from conformances and
             // default implementations even when genuinely unused. Only normal references indicate

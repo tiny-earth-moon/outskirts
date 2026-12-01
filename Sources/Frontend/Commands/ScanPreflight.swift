@@ -22,6 +22,8 @@ enum ScanPreflight {
 
         if configuration.relativeResultsBase != nil, !configuration.relativeResults {
             warnings.append("'--relative-to' only applies to relative result paths; it is ignored without '--relative-results' and with '--format \(configuration.outputFormat.rawValue)'.")
+        } else if configuration.relativeResultsBase != nil, configuration.outputFormat.pathsRelativeToProjectRoot {
+            warnings.append("'--relative-to' is ignored with '--format \(configuration.outputFormat.rawValue)', whose paths are always relative to the project root.")
         }
 
         if let project = configuration.project, configuration.genericProjectConfig != nil {

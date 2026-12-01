@@ -13,6 +13,14 @@ final class ExplainTest: FixtureSourceGraphTestCase {
         XCTAssertTrue(explanation.hasSuffix("is unused: no reference to it was found"), explanation)
     }
 
+    func testResultIdQueryExplainsTheDeclarationOfTheResult() throws {
+        analyze("testNonReferencedClass", retainPublic: false)
+
+        let result = try XCTUnwrap(Self.results.first { $0.declaration.name == "FixtureClass1" })
+        XCTAssertEqual(explanation(of: result.id), explanation(of: "FixtureClass1"))
+        XCTAssertEqual(explanation(of: "p2_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), "No declaration matches 'p2_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'.")
+    }
+
     func testUsedDeclarationPrintsTheReferenceChainFromARoot() {
         analyze("testExplainReferenceChain")
 

@@ -10,7 +10,7 @@ import SystemPackage
 struct ConfigCheckCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "check",
-        abstract: "Check the configuration file without scanning: unknown keys, values of the wrong type, invalid 'report_exclude' and 'retain_attributes' entries, baseline and output paths. Exits with status 1 on any problem; with '--exit-codes v2', 2 on an error, 0 on warnings only, 1 on warnings with '--strict'"
+        abstract: "Check the configuration file without scanning: unknown keys, values of the wrong type, invalid 'report_exclude' and 'retain_attributes' entries, baseline and output paths; with '--check-project', also the project the configuration names (it exists, and so do its schemes, excluded targets and variant configurations), without building. Exits with status 1 on any problem; with '--exit-codes v2', 2 on an error, 0 on warnings only, 1 on warnings with '--strict'"
     )
 
     @Option(help: "Path to the root directory of your project (default: the current directory)", completion: .directory)
@@ -24,6 +24,9 @@ struct ConfigCheckCommand: ParsableCommand {
 
     @Flag(help: "With '--exit-codes v2', exit with status 1 on warnings")
     var strict: Bool = false
+
+    @Flag(help: "Also check the project the configuration names, without building: the project or package exists, and so do the schemes, the 'exclude_targets' targets and the 'variant_configurations' build configurations it names. Each mismatch is an error")
+    var checkProject: Bool = false
 
     func run() throws {
         if let exitCodes {
@@ -44,7 +47,10 @@ struct ConfigCheckCommand: ParsableCommand {
         let logger = Logger(quiet: false, verbose: false, colorMode: .auto, messagesToStderr: true)
         var warnings: [String] = []
         try configuration.load(from: path) { warnings.append($0) }
-        let errors = Self.errors(in: configuration)
+        var errors = Self.errors(in: configuration)
+        if checkProject {
+            errors += ConfigProjectCheck.errors(in: configuration, shell: ShellImpl(logger: logger), logger: logger)
+        }
 
         warnings.forEach { logger.warn($0) }
         errors.forEach { logger.error($0) }

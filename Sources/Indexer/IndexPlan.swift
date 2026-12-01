@@ -25,6 +25,12 @@ public struct IndexPlan {
     /// Values of the `ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME` build setting, `nil` when the project driver
     /// does not read build settings.
     public let globalAccentColorNames: Set<String>?
+    /// With `report_test_only`, the modules whose consumers are all scanned, such as those of the local Swift packages
+    /// of an Xcode project, whose public declarations `retain_public` does not make used by the app.
+    public var modulesWithIndexedConsumers: Set<String>
+    /// With `report_test_only`, the modules read only for their uses of the others, such as a command-line tool of a
+    /// local Swift package that no Xcode scheme builds: nothing located in them is reported.
+    public var unreportedModules: Set<String>
 
     public init(
         sourceFiles: [SourceFile: [IndexUnit]],
@@ -39,7 +45,9 @@ public struct IndexPlan {
         unreadableUnits: [String] = [],
         indexStorePaths: Set<FilePath> = [],
         buildDirectories: Set<FilePath> = [],
-        globalAccentColorNames: Set<String>? = nil
+        globalAccentColorNames: Set<String>? = nil,
+        modulesWithIndexedConsumers: Set<String> = [],
+        unreportedModules: Set<String> = []
     ) {
         self.sourceFiles = sourceFiles
         self.plistPaths = plistPaths
@@ -54,6 +62,8 @@ public struct IndexPlan {
         self.indexStorePaths = indexStorePaths
         self.buildDirectories = buildDirectories
         self.globalAccentColorNames = globalAccentColorNames
+        self.modulesWithIndexedConsumers = modulesWithIndexedConsumers
+        self.unreportedModules = unreportedModules
     }
 }
 

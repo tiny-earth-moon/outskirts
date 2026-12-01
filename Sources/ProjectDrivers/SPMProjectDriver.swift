@@ -49,6 +49,30 @@ extension SPMProjectDriver: ProjectDriver {
         }
     }
 
+    public func buildPlan() throws -> BuildPlan {
+        var plan = BuildPlan()
+        if !configuration.skipBuild {
+            for build in try builds() {
+                if configuration.cleanBuild {
+                    plan.commands.append(SPM.Package.cleanCommand(additionalArguments: build.arguments))
+                }
+                plan.commands.append(SPM.Package.buildCommand(additionalArguments: build.arguments))
+            }
+        }
+
+        if !configuration.indexStorePath.isEmpty {
+            plan.indexStores = configuration.indexStorePath.map(\.string)
+        } else if readsVariantIndexStores {
+            plan.indexStores = try builds().map { build in
+                try (build.indexStorePath ?? pkg.binPath(additionalArguments: build.arguments).appending("index/store").lexicallyNormalized()).string
+            }
+        } else {
+            let binPath = try pkg.binPath(additionalArguments: configuration.buildArguments)
+            plan.indexStores = [binPath.appending("index/store").lexicallyNormalized().string]
+        }
+        return plan
+    }
+
     /// Builds the package with the build arguments of `build`; the failure of a variant build names the variant, such
     /// as a triple whose Swift SDK is missing.
     private func build(_ build: PackageBuild) throws {

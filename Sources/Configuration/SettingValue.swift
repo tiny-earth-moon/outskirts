@@ -112,6 +112,21 @@ enum SettingConverter {
         }
     }
 
+    static func rawValue<Value: RawRepresentable & CaseIterable & Sendable>(of _: Value.Type) -> Conversion<Value> where Value.RawValue == Int {
+        let allowed = Value.allCases.map(\.rawValue)
+
+        return { value throws(SettingValueError) in
+            guard !(value is Bool), let int = value as? Int else {
+                throw .wrongType(expected: "one of \(allowed.map(String.init).joined(separator: ", "))")
+            }
+            guard let converted = Value(rawValue: int) else {
+                throw .invalidValue(received: String(int), allowed: allowed.map(String.init))
+            }
+
+            return SettingConversion(converted)
+        }
+    }
+
     // MARK: - Private
 
     private static func strings(_ value: Any) throws(SettingValueError) -> [String] {

@@ -153,6 +153,14 @@
             XCTAssertEqual(try read("Sources/Kit/Localizable.xcstrings"), Self.catalog(["used_key"]))
         }
 
+        func testEveryVariantScanIsAccepted() throws {
+            let fixed = try run(["fix", "--apply", "--every-variant"])
+
+            XCTAssertEqual(fixed.status, 0, fixed.stderr)
+            XCTAssertEqual(try read("Sources/Kit/Localizable.xcstrings"), Self.catalog(["used_key"]))
+            XCTAssertEqual(try read("Sources/Kit/Other.xcstrings"), Self.catalog(["other_used_key"]))
+        }
+
         func testRuntimeKeysWithoutPrefixRefuseApplyUnlessAllowed() throws {
             try write("""
             import Foundation

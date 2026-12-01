@@ -24,6 +24,7 @@ struct OutskirtsCommand: ParsableCommand {
             CheckUpdateCommand.self,
             ClearCacheCommand.self,
             ConfigCommand.self,
+            BaselineCommand.self,
             ListRulesCommand.self,
             VersionCommand.self,
         ]

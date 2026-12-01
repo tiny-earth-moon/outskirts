@@ -32,6 +32,13 @@ public struct IndexPipeline {
             }
         }
 
+        if configuration.reportTestOnly, !plan.modulesWithIndexedConsumers.isEmpty {
+            graph.withLock { $0.addModulesWithIndexedConsumers(plan.modulesWithIndexedConsumers) }
+        }
+        if configuration.reportTestOnly, !plan.unreportedModules.isEmpty {
+            graph.withLock { $0.addUnreportedModules(plan.unreportedModules) }
+        }
+
         // Generated String Catalog symbols are mapped to their keys rather than indexed as source.
         let generatedStringSymbolFiles = plan.sourceFiles.filter { configuration.isAnalyzedGeneratedStringSymbolsFile($0.key.path) }
         try SwiftIndexer(

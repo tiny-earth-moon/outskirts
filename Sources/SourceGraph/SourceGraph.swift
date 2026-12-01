@@ -14,6 +14,14 @@ public final class SourceGraph {
     public internal(set) var testOnlyEntries: [Declaration: Declaration] = [:]
     /// With `report_test_only`, the retained declarations that only code in test files keeps, and nothing else.
     public internal(set) var retainedForTestsOnly: Set<Declaration> = []
+    /// With `report_test_only`, the modules whose consumers are all scanned, such as those of the local Swift packages
+    /// of an Xcode project: `retain_public` keeps their public declarations, but does not make them used by the app.
+    public internal(set) var modulesWithIndexedConsumers: Set<String> = []
+    /// With `report_test_only`, the public declarations of `modulesWithIndexedConsumers` that `retain_public` retains,
+    /// and nothing else.
+    public internal(set) var retainedAsPublicOnly: Set<Declaration> = []
+    /// With `report_test_only`, the modules read only for their uses of the others: nothing located in them is reported.
+    public internal(set) var unreportedModules: Set<String> = []
     public private(set) var redundantProtocols: [Declaration: (references: Set<Reference>, inherited: Set<Reference>)] = [:]
     /// Protocols that would be redundant were they not retained by an ignore comment.
     public private(set) var suppressedRedundantProtocols: Set<Declaration> = []
@@ -199,6 +207,7 @@ public final class SourceGraph {
 
     public func markRetained(_ declaration: Declaration) {
         retainedForTestsOnly.remove(declaration)
+        retainedAsPublicOnly.remove(declaration)
 
         if let parent = declaration.parent {
             for usr in declaration.usrs {
@@ -244,6 +253,7 @@ public final class SourceGraph {
 
         retainedDeclarations.remove(declaration)
         retainedForTestsOnly.remove(declaration)
+        retainedAsPublicOnly.remove(declaration)
 
         let retainedReferences = declaration.usrs.flatMapSet { usr in
             allReferencesByUsr[usr, default: []]

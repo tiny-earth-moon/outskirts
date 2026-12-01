@@ -228,8 +228,9 @@ Linux is built and tested in CI on Ubuntu, in the official Swift container. Mini
 | `outskirts fix` | Remove the unused String Catalog keys, see [Fixing unused String Catalog keys](fix.md). |
 | `outskirts check-update` | Check whether a newer version is available. |
 | `outskirts clear-cache` | Clear the build cache of outskirts. |
-| `outskirts config check` | Check the configuration file without scanning, exit status 1 on any problem (with `--exit-codes v2`: 2 on an error, 0 on warnings only, 1 on warnings with `--strict`). |
+| `outskirts config check` | Check the configuration file without scanning, exit status 1 on any problem (with `--exit-codes v2`: 2 on an error, 0 on warnings only, 1 on warnings with `--strict`); with `--check-project`, also check the project, its schemes, excluded targets and variant configurations, without building. |
 | `outskirts config schema` | Print the JSON Schema of the configuration file. |
+| `outskirts baseline migrate` | Scan, then convert the baseline given to `--baseline` to version 3, keyed by result id: print the plan, or write it with `--apply`; since 3.31.0, see [Baselines](baselines.md#version-3-and-baseline-migrate). |
 | `outskirts list-rules` | List every rule with its id, default state, key and description (`--format json` for a script), since 3.30.0; see [Rules](configuration.md#rules). |
 | `outskirts version` | Print the version of outskirts, also printed by `outskirts --version` since 3.21.0. |
 

@@ -182,6 +182,7 @@ struct ScanCommand: ParsableCommand {
         configuration.apply(\.$writeBaseline, baselineOptions.writeBaseline)
         configuration.apply(\.$pruneBaseline, baselineOptions.pruneBaseline)
         configuration.apply(\.$strictBaseline, baselineOptions.strictBaseline)
+        configuration.apply(\.$baselineFormat, baselineOptions.baselineFormat)
         configuration.apply(\.$writeResults, resultsOptions.writeResults)
         configuration.apply(\.$skipStdoutResults, resultsOptions.skipStdoutResults)
         configuration.apply(\.$genericProjectConfig, projectOptions.genericProjectConfig)
@@ -235,6 +236,12 @@ struct ScanCommand: ParsableCommand {
         let configuration = prepared.configuration
         let logger = prepared.logger
 
+        if configuration.printCommands {
+            let driver = try prepared.project.driver()
+            try logger.output(BuildPlanReport.render(BuildPlanReport.plan(of: driver, configuration: configuration), configuration: configuration))
+            return
+        }
+
         let updateChecker = UpdateChecker(logger: logger, configuration: configuration)
         updateChecker.run()
 
@@ -284,6 +291,7 @@ struct ScanCommand: ParsableCommand {
 
         configuration.guidedSetup = projectOptions.setup
         configuration.explain = resultsOptions.explain
+        configuration.printCommands = buildOptions.printCommands
         configuration.projectRoot = projectRoot
         apply(to: configuration)
         ExitCodes.selected = configuration.exitCodes
@@ -336,12 +344,18 @@ struct ScanCommand: ParsableCommand {
 
     private func writeBaselines(configuration: Configuration, outputFilter: OutputDeclarationFilter, filteredResults: [ScanResult], baseline: Baseline?, logger: Logger) throws {
         if configuration.pruneBaseline, let baselinePath = OutputPath(configuration.baseline, option: baselineOptions.baseline) {
-            try Self.writeBaseline(.pruned(keeping: outputFilter.baselineMatchedResults, projectRoot: configuration.projectRoot), to: baselinePath.path, configuredIn: baselinePath.configuredIn(configuration.projectRoot))
+            let pruned = Baseline.pruned(keeping: outputFilter.baselineMatchedResults, format: baseline?.format ?? .default, projectRoot: configuration.projectRoot)
+            try Self.writeBaseline(pruned, to: baselinePath.path, configuredIn: baselinePath.configuredIn(configuration.projectRoot))
             logger.info("Pruned \(outputFilter.staleBaselineEntries.count) stale entries from \(baselinePath.path.string)")
         }
 
         if let baselinePath = OutputPath(configuration.writeBaseline, option: baselineOptions.writeBaseline) {
-            try Self.writeBaseline(.written(from: filteredResults, union: baseline, projectRoot: configuration.projectRoot), to: baselinePath.path, configuredIn: baselinePath.configuredIn(configuration.projectRoot))
+            let written = Baseline.written(from: filteredResults, union: baseline, format: configuration.baselineFormat, projectRoot: configuration.projectRoot)
+            try Self.writeBaseline(written, to: baselinePath.path, configuredIn: baselinePath.configuredIn(configuration.projectRoot))
+
+            if let baseline, baseline.format != configuration.baselineFormat {
+                logger.info("The baseline is in version \(baseline.version): '--write-baseline' keeps it in version \(written.version). Run 'outskirts baseline migrate' to convert it to version 3.")
+            }
         }
     }
 
@@ -428,7 +442,7 @@ struct ScanCommand: ParsableCommand {
     // MARK: - Private
 
     /// An output path with its origin: the command line, or the configuration file when the option was not passed.
-    private struct OutputPath {
+    struct OutputPath {
         let path: FilePath
         let isFromConfigurationFile: Bool
 
@@ -454,6 +468,7 @@ struct ScanCommand: ParsableCommand {
 extension OutputFormat: ArgumentParser.ExpressibleByArgument {}
 extension ColorOption: ArgumentParser.ExpressibleByArgument {}
 extension ExitCodes: ArgumentParser.ExpressibleByArgument {}
+extension BaselineFormat: ArgumentParser.ExpressibleByArgument {}
 
 extension FilePath: ArgumentParser.ExpressibleByArgument {
     public init?(argument: String) {

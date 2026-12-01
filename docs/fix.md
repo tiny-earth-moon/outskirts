@@ -70,6 +70,8 @@ A key is only unused if every code that may use it was scanned. `fix` therefore 
 - an Xcode project, which is only built for the schemes you list, in the Debug configuration: a target outside these schemes, or code that another configuration compiles, is not scanned. List every scheme that builds code using the catalogs in `--schemes`;
 - `index_exclude` (beyond its default), `exclude_tests` and `exclude_targets`.
 
+An [`every_variant`](troubleshooting.md#every-variant-40-preview) scan is accepted: it merges the index of every variant, so a key used by any variant is kept. An Xcode project is still built only for the listed schemes and is refused as above.
+
 `report_exclude` and `report_include` do not count: they only narrow the results, and the uses stay. Remove the option, or pass `--allow-partial-scan` to accept the risk. The error names the option that caused the refusal. The refusal comes before the build.
 
 ## Keys built at runtime

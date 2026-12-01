@@ -27,6 +27,7 @@ public struct SourceFileCollector {
     private let excludedModules: Set<String>
     private let testModules: Set<String>
     private let buildDirectories: Set<FilePath>
+    private let storeModules: [FilePath: Set<String>]
     private let scanInputs: ScanInputs
     private let logger: ContextualLogger
     private let configuration: Configuration
@@ -34,13 +35,16 @@ public struct SourceFileCollector {
     /// `excludedModules`: the modules of the targets the driver leaves out, which index units name; the names of
     /// `exclude_targets` are left out as module names too. `testModules`: the modules of the test targets, whose own
     /// source files are marked as test files. `buildDirectories`: the directories the build writes to, such as the
-    /// scratch path of a Swift package, whose files are left out as `index_exclude` leaves files out. `scanInputs`: with
-    /// `index_built_from`, only the changes to these files can make the results out of date.
+    /// scratch path of a Swift package, whose files are left out as `index_exclude` leaves files out. `storeModules`:
+    /// for an index store with an entry, only the units of these modules are read, such as the test targets of a local
+    /// Swift package from its SwiftPM index store. `scanInputs`: with `index_built_from`, only the changes to these files
+    /// can make the results out of date.
     public init(
         indexStorePaths: Set<FilePath>,
         excludedModules: Set<String>,
         testModules: Set<String> = [],
         buildDirectories: Set<FilePath> = [],
+        storeModules: [FilePath: Set<String>] = [:],
         scanInputs: ScanInputs,
         logger: ContextualLogger,
         configuration: Configuration
@@ -49,6 +53,7 @@ public struct SourceFileCollector {
         self.excludedModules = excludedModules
         self.testModules = testModules
         self.buildDirectories = buildDirectories
+        self.storeModules = storeModules
         self.scanInputs = scanInputs
         self.logger = logger
         self.configuration = configuration
@@ -65,6 +70,7 @@ public struct SourceFileCollector {
         let freshness = try configuration.indexBuiltFrom.map { try GitIndexFreshness.read(revision: $0, in: projectRoot) }
         let judgesByGit = freshness != nil
         let buildDirectories = buildDirectories
+        let storeModules = storeModules
 
         let storeResults = try JobPool(jobs: Array(indexStorePaths))
             .flatMap { indexStorePath -> [StoreUnits] in
@@ -73,6 +79,7 @@ public struct SourceFileCollector {
                 let (units, unreadable) = indexStore.readUnits()
 
                 let unitsDirectory = indexStorePath.appending("v5/units")
+                let readModules = storeModules[indexStorePath]
                 var hasIgnoredUnit = false
                 var missing: [FilePath] = []
                 var mainFiles: [FilePath] = []
@@ -80,7 +87,7 @@ public struct SourceFileCollector {
                 let collected = units.filter { !$0.isSystem }.compactMap { unit -> (FilePath, FilePath, IndexStore, UnitReader, String, Date?)? in
                     let filePath = unit.mainFile
 
-                    guard !filePath.isEmpty else {
+                    guard !filePath.isEmpty, readModules?.contains(unit.moduleName) ?? true else {
                         return nil
                     }
 

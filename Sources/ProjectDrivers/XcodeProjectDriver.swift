@@ -125,6 +125,87 @@
             for build in try builds() {
                 try self.build(build)
             }
+
+            if readsLocalPackageTests {
+                LocalPackageTests.build(packagePaths: project.localPackagePaths, configuration: configuration, shell: xcodebuild.shell, logger: logger)
+            }
+        }
+
+        /// With `report_test_only`, the scan reads the test targets of the local packages from their SwiftPM index
+        /// stores, unless `exclude_tests` leaves the tests out.
+        private var readsLocalPackageTests: Bool {
+            configuration.reportTestOnly && !configuration.excludeTests && !project.localPackagePaths.isEmpty
+        }
+
+        /// The SwiftPM index store of each local package, with the modules the scan reads from it, those the Xcode index
+        /// lacks. A store the scan already reads whole is left out.
+        static func localPackageStores(
+            _ packages: [LocalPackageTests],
+            indexedModules: Set<String>,
+            besides indexStorePaths: Set<FilePath>
+        ) -> [FilePath: Set<String>] {
+            packages.reduce(into: [:]) { result, package in
+                let modules = package.supplementaryModules(indexedModules: indexedModules)
+                guard let store = package.indexStorePath, !indexStorePaths.contains(store), !modules.isEmpty else { return }
+
+                result[store, default: []].formUnion(modules)
+            }
+        }
+
+        /// The source files of the local packages that the Xcode index lacks, read from their SwiftPM index stores; a
+        /// store without any of them is warned about.
+        private func localPackageSourceFiles(
+            _ packages: [LocalPackageTests],
+            indexedModules: Set<String>,
+            indexStorePaths: Set<FilePath>,
+            excludedModules: Set<String>,
+            logger: ContextualLogger
+        ) throws -> (sourceFiles: [SourceFile: [IndexUnit]], unreadableUnits: [String]) {
+            let stores = Self.localPackageStores(packages, indexedModules: indexedModules, besides: indexStorePaths)
+            guard !stores.isEmpty else { return ([:], []) }
+
+            let collector = SourceFileCollector(
+                indexStorePaths: Set(stores.keys),
+                excludedModules: excludedModules,
+                testModules: packages.flatMapSet(\.testModules),
+                buildDirectories: packages.mapSet { SPMProjectDriver.scratchPath(configured: nil, packagePath: $0.path) },
+                storeModules: stores,
+                scanInputs: ScanInputs(sourceFiles: nil, resources: []),
+                logger: logger,
+                configuration: configuration
+            )
+            do {
+                return try collector.collect()
+            } catch let PeripheryError.emptyIndexStore(paths) {
+                logger.warn("The SwiftPM index stores \(paths.joined(separator: ", ")) of the local packages hold none of the targets the Xcode index lacks, the uses in their test targets are not scanned.")
+                return ([:], [])
+            }
+        }
+
+        public func buildPlan() throws -> BuildPlan {
+            var plan = BuildPlan()
+            let builds = try builds()
+            if !configuration.skipBuild {
+                for build in builds {
+                    for scheme in build.schemes {
+                        try plan.commands.append(xcodebuild.buildCommand(project: project, scheme: scheme, allSchemes: Array(schemes), additionalArguments: build.arguments))
+                    }
+                }
+                if readsLocalPackageTests {
+                    plan.commands += LocalPackageTests.buildCommands(packagePaths: project.localPackagePaths)
+                }
+            }
+
+            if !configuration.indexStorePath.isEmpty {
+                plan.indexStores = configuration.indexStorePath.map(\.string)
+            } else {
+                let variantBuilds = configuration.everyVariant ? builds : [SchemeBuild(variant: nil, arguments: configuration.buildArguments, schemes: [])]
+                plan.indexStores = try variantBuilds.map { build in
+                    let derivedDataPath = try xcodebuild.derivedDataPath(for: project, schemes: Array(schemes), buildArguments: build.arguments)
+                    return derivedDataPath.appending(DerivedDataIndexStore.relativeStorePaths[0]).string
+                }
+            }
+            return plan
         }
 
         /// Builds every scheme with the build arguments of `build`, in its own DerivedData folder.
@@ -281,6 +362,10 @@
 
             try evictUnusedBuildCaches()
 
+            let localPackages = readsLocalPackageTests
+                ? LocalPackageTests.resolve(packagePaths: project.localPackagePaths, configuration: configuration, shell: xcodebuild.shell, logger: self.logger)
+                : []
+
             let targets = project.targets
             try targets.forEach { try $0.identifyFiles() }
             let excludedTargets = Self.excludedTargets(of: targets, excludeTests: configuration.excludeTests, excludeTargets: configuration.excludeTargets)
@@ -305,7 +390,17 @@
                 logger: logger,
                 configuration: configuration
             )
-            let (sourceFiles, unreadableUnits) = try collector.collect()
+            let (xcodeSourceFiles, xcodeUnreadableUnits) = try collector.collect()
+            let indexedModules = xcodeSourceFiles.keys.flatMapSet(\.modules)
+            let (packageSourceFiles, packageUnreadableUnits) = try localPackageSourceFiles(
+                localPackages,
+                indexedModules: indexedModules,
+                indexStorePaths: indexStorePaths,
+                excludedModules: excludedTargets.mapSet { $0.moduleName ?? $0.name },
+                logger: logger
+            )
+            let sourceFiles = xcodeSourceFiles.merging(packageSourceFiles) { $0 + $1 }
+            let unreadableUnits = (xcodeUnreadableUnits + packageUnreadableUnits).sorted()
             let variantBuilds = configuration.everyVariant ? try builds() : nil
             let variantPlatforms = variantBuilds.map { builds in { (target: XcodeTarget) in self.variantPlatforms(of: target, builds: builds) } }
             let coverageTargets = configuration.strictIndexCoverage ? Self.coverageTargets(of: scannedTargets, variantPlatforms: variantPlatforms) : [:]
@@ -321,7 +416,9 @@
                 coverageTargets: coverageTargets,
                 unreadableUnits: unreadableUnits,
                 indexStorePaths: indexStorePaths,
-                globalAccentColorNames: targets.flatMapSet(\.globalAccentColorNames)
+                globalAccentColorNames: targets.flatMapSet(\.globalAccentColorNames),
+                modulesWithIndexedConsumers: localPackages.flatMapSet(\.libraryModules),
+                unreportedModules: localPackages.flatMapSet { $0.unreportedModules(indexedModules: indexedModules) }
             )
         }
 

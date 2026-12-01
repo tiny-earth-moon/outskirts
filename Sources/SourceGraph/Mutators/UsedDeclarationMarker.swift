@@ -4,10 +4,14 @@ import Shared
 
 final class UsedDeclarationMarker: SourceGraphMutator {
     /// The full pass marks the graph; the non-test pass, run for `report_test_only`, starts only from the roots outside
-    /// test files and follows no reference located in one, into `nonTestUsedDeclarations`.
+    /// test files and follows no reference located in one, into `nonTestUsedDeclarations`. The pass without public
+    /// retention, run for `report_test_only` when `retainedAsPublicOnly` is not empty, starts from the roots of the
+    /// non-test pass and those in test files, into `usedWithoutPublicRetention`: a declaration only `retain_public`
+    /// keeps is test-only when test code uses it, not merely because it is public.
     private enum Pass {
         case full
         case nonTest
+        case withoutPublicRetention
     }
 
     private static let previewableProtocolUsrs: Set<String> = [
@@ -27,6 +31,7 @@ final class UsedDeclarationMarker: SourceGraphMutator {
     private let configuration: Configuration
     private let reportsTestOnly: Bool
     private var nonTestUsedDeclarations: Set<Declaration> = []
+    private var usedWithoutPublicRetention: Set<Declaration> = []
 
     init(graph: SourceGraph, configuration: Configuration, swiftVersion _: SwiftVersion) {
         self.graph = graph
@@ -99,7 +104,7 @@ final class UsedDeclarationMarker: SourceGraphMutator {
 
             markUsed(declaration, in: pass)
 
-            if pass == .nonTest {
+            if pass != .full {
                 pending.append(contentsOf: retainedImplicitMembers(of: declaration))
             }
 
@@ -126,6 +131,8 @@ final class UsedDeclarationMarker: SourceGraphMutator {
             graph.isUsed(declaration)
         case .nonTest:
             nonTestUsedDeclarations.contains(declaration) || declaration.location.file.isTestFile
+        case .withoutPublicRetention:
+            usedWithoutPublicRetention.contains(declaration)
         }
     }
 
@@ -135,13 +142,32 @@ final class UsedDeclarationMarker: SourceGraphMutator {
             graph.markUsed(declaration)
         case .nonTest:
             nonTestUsedDeclarations.insert(declaration)
+        case .withoutPublicRetention:
+            usedWithoutPublicRetention.insert(declaration)
         }
     }
 
     /// The non-test pass follows no reference located in a test file, nor the retention of a member that only code in
-    /// test files keeps, nor the assignments of such a property when the app only assigns it.
+    /// test files keeps, nor the assignments of such a property when the app only assigns it. Neither it nor the pass
+    /// without public retention follows the retention of a member that only `retain_public` keeps.
     private func follows(_ reference: Reference, in pass: Pass) -> Bool {
-        pass == .full || !reference.location.file.isTestFile && !isRetainedForTestsOnly(reference)
+        switch pass {
+        case .full:
+            true
+        case .nonTest:
+            !reference.location.file.isTestFile && !isRetainedForTestsOnly(reference) && !isRetainedAsPublicOnly(reference)
+        case .withoutPublicRetention:
+            !isRetainedAsPublicOnly(reference)
+        }
+    }
+
+    private func isRetainedAsPublicOnly(_ reference: Reference) -> Bool {
+        guard !graph.retainedAsPublicOnly.isEmpty,
+              reference.kind == .retained,
+              let declaration = graph.declaration(withUsr: reference.usr)
+        else { return false }
+
+        return graph.retainedAsPublicOnly.contains(declaration)
     }
 
     private func isRetainedForTestsOnly(_ reference: Reference) -> Bool {
@@ -163,10 +189,28 @@ final class UsedDeclarationMarker: SourceGraphMutator {
         markAssetCatalogSymbolsUsed(assets, in: .nonTest)
         markAssetsLoadedByNameUsed(assets)
 
-        let testOnly = graph.usedDeclarations.filter { !isUsed($0, in: .nonTest) }
+        let testOnly = if graph.retainedAsPublicOnly.isEmpty {
+            graph.usedDeclarations.filter { !isUsed($0, in: .nonTest) }
+        } else {
+            markUsedWithoutPublicRetention(assets)
+        }
         for (declaration, entry) in testOnlyChains(testOnly) {
             graph.markTestOnly(declaration, entry: entry)
         }
+    }
+
+    /// The declarations outside test files that test code uses and the app does not, when `retain_public` keeps public
+    /// declarations only their uses count for: the full pass reaches them all, used or not.
+    private func markUsedWithoutPublicRetention(_ assets: [GeneratedAssetSymbols.Asset]) -> Set<Declaration> {
+        let testRoots = graph.retainedDeclarations.filter(\.location.file.isTestFile)
+            .union(graph.retainedForTestsOnly)
+            .union(graph.rootReferences.filter(\.location.file.isTestFile).compactMapSet { graph.declaration(withUsr: $0.usr) })
+            .subtracting(graph.retainedAsPublicOnly)
+        markUsed(nonTestRoots().union(testRoots), in: .withoutPublicRetention)
+        markLivePreviewExpansionsUsed(in: .withoutPublicRetention)
+        markAssetCatalogSymbolsUsed(assets, in: .withoutPublicRetention)
+
+        return graph.usedDeclarations.filter { isUsed($0, in: .withoutPublicRetention) && !isUsed($0, in: .nonTest) }
     }
 
     /// Marks used every generated symbol of an asset that has a used symbol or whose name is referenced as a string,
@@ -254,6 +298,7 @@ final class UsedDeclarationMarker: SourceGraphMutator {
         let retained = graph.retainedDeclarations.filter {
             !$0.location.file.isTestFile
                 && !graph.retainedForTestsOnly.contains($0)
+                && !graph.retainedAsPublicOnly.contains($0)
                 && !isRetainedImplicitMemberOfUsedDeclaration($0)
         }
         let referenced = graph.rootReferences

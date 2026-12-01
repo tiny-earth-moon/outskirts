@@ -57,14 +57,13 @@ final class FixCommandTest: XCTestCase {
         XCTAssertNoThrow(try FixCommand.validateScope(of: configuration, projectKind: .spm, allowPartialScan: true))
     }
 
-    func testEveryVariantScanIsRefusedAsNotYetAccepted() throws {
+    func testEveryVariantScanIsAcceptedLikeAnyOtherScan() throws {
         let configuration = Configuration()
         configuration.everyVariant = true
 
-        XCTAssertEqual(FixCommand.PartialScan(of: .xcode(projectPath: "App.xcodeproj"), configuration: configuration), .everyVariant)
-        XCTAssertThrowsError(try FixCommand.validateScope(of: configuration, projectKind: .spm, allowPartialScan: false)) { error in
-            XCTAssertTrue("\(error)".contains("'fix' does not accept every_variant scans yet"), "\(error)")
-        }
+        XCTAssertEqual(FixCommand.PartialScan(of: .xcode(projectPath: "App.xcodeproj"), configuration: configuration), .xcodeProject)
+        XCTAssertNil(FixCommand.PartialScan(of: .spm, configuration: configuration))
+        XCTAssertNoThrow(try FixCommand.validateScope(of: configuration, projectKind: .spm, allowPartialScan: false))
     }
 
     func testDisabledAnalysisIsRefusedEvenWithAllowPartialScan() {

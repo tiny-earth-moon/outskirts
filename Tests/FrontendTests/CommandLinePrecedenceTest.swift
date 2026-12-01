@@ -293,6 +293,32 @@ final class CommandLinePrecedenceTest: XCTestCase {
         XCTAssertFalse(try merge([], file: nil).pruneBaseline)
     }
 
+    func testBaselineFormat_commandLineOverridesTheFileAndDefaultsToVersionTwo() throws {
+        XCTAssertEqual(try merge(["--baseline-format", "3"], file: "baseline_format: 2").baselineFormat, .v3)
+        XCTAssertEqual(try merge(["--baseline-format", "2"], file: "baseline_format: 3").baselineFormat, .v2)
+        XCTAssertEqual(try merge([], file: "baseline_format: 3").baselineFormat, .v3)
+        XCTAssertEqual(try merge([], file: nil).baselineFormat, .v2)
+        XCTAssertThrowsError(try ScanCommand.parse(["--baseline-format", "1"]))
+    }
+
+    func testBaselineFormat_invalidValueInTheFileWarnsAndKeepsTheDefault() throws {
+        for (value, expected) in [
+            ("4", "'baseline_format' has invalid value '4' (expected one of 2, 3); using default '2'"),
+            ("v3", "'baseline_format' expects one of 2, 3, got the string \"v3\""),
+        ] {
+            let path = directory.appendingPathComponent("periphery-\(UUID().uuidString).yml")
+            try "baseline_format: \(value)".write(to: path, atomically: true, encoding: .utf8)
+            let configuration = Configuration()
+            var warnings: [String] = []
+
+            try configuration.load(from: .init(path.path)) { warnings.append($0) }
+
+            XCTAssertEqual(warnings.count, 1, value)
+            XCTAssertTrue(warnings.first?.contains(expected) == true, warnings.first ?? "nil")
+            XCTAssertEqual(configuration.baselineFormat, .v2)
+        }
+    }
+
     func testStrictBaseline_commandLineOverridesTheFile() throws {
         XCTAssertTrue(try merge(["--strict-baseline"], file: "strict_baseline: false").strictBaseline)
         XCTAssertFalse(try merge(["--no-strict-baseline"], file: "strict_baseline: true").strictBaseline)

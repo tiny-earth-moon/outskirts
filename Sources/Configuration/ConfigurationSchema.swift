@@ -68,6 +68,8 @@ public extension Configuration {
             return [("type", .array([.string("array"), .string("string")])), ("items", stringType)]
         case let .enumeration(cases):
             return [("type", .string("string")), ("enum", .array(cases.map { .string($0) }))]
+        case let .intEnumeration(cases):
+            return [("type", .string("integer")), ("enum", .array(cases.map { .int($0) }))]
         case .reportExclude:
             let entry: JSONValue = .object([("$ref", .string("#/definitions/reportExcludeEntry"))])
             return [("oneOf", .array([entry, .object([("type", .string("array")), ("items", entry)])]))]
@@ -119,9 +121,13 @@ indirect enum JSONValue {
         case let value as FilePath:
             self = .string(value.string)
         case let value as any RawRepresentable:
-            guard let raw = value.rawValue as? String else { return nil }
-
-            self = .string(raw)
+            if let raw = value.rawValue as? Int {
+                self = .int(raw)
+            } else if let raw = value.rawValue as? String {
+                self = .string(raw)
+            } else {
+                return nil
+            }
         case let value as ReportExcludeEntry:
             guard case let .pattern(pattern) = value else { return nil }
 

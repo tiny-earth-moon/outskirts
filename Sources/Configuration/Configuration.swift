@@ -243,6 +243,9 @@ public final class Configuration {
     @Setting(key: "strict_baseline", defaultValue: false)
     public var strictBaseline: Bool
 
+    @Setting(key: "baseline_format", defaultValue: .default)
+    public var baselineFormat: BaselineFormat
+
     @Setting(key: "write_results", defaultValue: nil, convert: SettingConverter.filePath)
     public var writeResults: FilePath?
 
@@ -271,8 +274,10 @@ public final class Configuration {
     public var guidedSetup: Bool = false
     public var projectRoot: FilePath = .init()
 
-    /// The declarations to explain (`--explain`, command line only): names, USRs or `file:line` locations.
+    /// The declarations to explain (`--explain`, command line only): names, USRs, result ids (`p2_…`) or `file:line` locations.
     public var explain: [String] = []
+    /// Prints the build commands instead of scanning (`--print-commands`, command line only).
+    public var printCommands = false
 
     public var hasNonDefaultValues: Bool {
         settings.contains(where: \.hasNonDefaultValue)
@@ -567,7 +572,7 @@ public final class Configuration {
         $disableUpdateCheck, $strict, $exitCodes, $indexStorePath, $derivedDataPath,
         $skipBuild, $skipSchemesValidation, $cleanBuild, $strictIndex, $strictIndexCoverage, $everyVariant, $variantPlatforms, $variantConfigurations, $variantConditions, $variantTriples, $indexBuiltFrom, $cacheMaxAgeDays, $cacheMaxSizeGB, $buildArguments, $xcodeListArguments, $relativeResults, $relativeResultsBase, $changedSince, $changedLines,
         $jsonPackageManifestPath, $retainCodableProperties, $retainEncodableProperties, $retainEquatableProperties,
-        $retainHashableProperties, $baseline, $writeBaseline, $pruneBaseline, $strictBaseline,
+        $retainHashableProperties, $baseline, $writeBaseline, $pruneBaseline, $strictBaseline, $baselineFormat,
         $writeResults, $skipStdoutResults, $genericProjectConfig,
         $retainSynthesizedUses, $retainAttributes, $detectUnusedAssetCatalogColors, $detectUnusedAssetCatalogImages,
         $detectUnusedMetalFunctions,
@@ -595,6 +600,12 @@ extension ColorOption: Yams.ScalarRepresentable {
 }
 
 extension ExitCodes: Yams.ScalarRepresentable {
+    public func represented() -> Node.Scalar {
+        rawValue.represented()
+    }
+}
+
+extension BaselineFormat: Yams.ScalarRepresentable {
     public func represented() -> Node.Scalar {
         rawValue.represented()
     }

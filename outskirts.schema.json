@@ -84,6 +84,7 @@
         "xcode",
         "csv",
         "json",
+        "json-v2",
         "checkstyle",
         "codeclimate",
         "github-actions",
@@ -558,6 +559,15 @@
       "description": "Exit with status 1 if the baseline holds entries that no longer match; requires baseline.",
       "type": "boolean",
       "default": false
+    },
+    "baseline_format": {
+      "description": "Version of a new baseline file written by write_baseline: 2 keys the entries by declaration, 3 by result id, which includes the rule. A baseline that is read keeps its version; 'outskirts baseline migrate' converts it to 3.",
+      "type": "integer",
+      "enum": [
+        2,
+        3
+      ],
+      "default": 2
     },
     "write_results": {
       "description": "Also write the formatted results to a file.",

@@ -11,25 +11,48 @@ public enum SPM {
     }
 
     public struct Package {
-        public let path: FilePath = .current
+        public let path: FilePath
 
         private let configuration: Configuration
         private let shell: Shell
         private let logger: Logger
+        /// `--package-path` for a package outside the current directory, such as a local package of an Xcode project.
+        private let packagePathArguments: [String]
 
         public init(configuration: Configuration, shell: Shell, logger: Logger) {
+            path = .current
             self.configuration = configuration
             self.shell = shell
             self.logger = logger
+            packagePathArguments = []
+        }
+
+        /// A package in another directory than the current one, whose commands name it with `--package-path`.
+        init(path: FilePath, configuration: Configuration, shell: Shell, logger: Logger) {
+            self.path = path
+            self.configuration = configuration
+            self.shell = shell
+            self.logger = logger
+            packagePathArguments = ["--package-path", path.string]
         }
 
         /// Cleans the build products in the scratch path of the build described by `additionalArguments`.
         public func clean(additionalArguments: [String]) throws {
-            try shell.exec(["swift", "package", "clean"] + Self.arguments(from: additionalArguments, options: Self.scratchOptions))
+            try shell.exec(Self.cleanCommand(additionalArguments: additionalArguments))
         }
 
         public func build(additionalArguments: [String]) throws {
-            try shell.exec(["swift", "build", "--build-tests"] + additionalArguments)
+            try shell.exec(Self.buildCommand(packagePathArguments: packagePathArguments, additionalArguments: additionalArguments))
+        }
+
+        /// The command that `clean` runs, which `--print-commands` prints.
+        static func cleanCommand(additionalArguments: [String]) -> [String] {
+            ["swift", "package", "clean"] + arguments(from: additionalArguments, options: scratchOptions)
+        }
+
+        /// The command that `build` runs, which `--print-commands` prints.
+        static func buildCommand(packagePathArguments: [String] = [], additionalArguments: [String]) -> [String] {
+            ["swift", "build", "--build-tests"] + packagePathArguments + additionalArguments
         }
 
         /// Build arguments that influence where SwiftPM places its products, and therefore the index store.
@@ -74,7 +97,7 @@ public enum SPM {
 
         /// The directory SwiftPM places build products in, as reported by `swift build --show-bin-path`.
         public func binPath(additionalArguments: [String]) throws -> FilePath {
-            let arguments = ["swift", "build", "--show-bin-path"] + Self.locationArguments(from: additionalArguments)
+            let arguments = ["swift", "build", "--show-bin-path"] + packagePathArguments + Self.locationArguments(from: additionalArguments)
             let output = try shell.exec(arguments)
 
             guard let line = output.split(whereSeparator: \.isNewline).last(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty }) else {
@@ -137,16 +160,16 @@ public enum SPM {
         }
 
         public func load() throws -> PackageDescription {
-            logger.contextualized(with: "spm:package").debug("Loading \(FilePath.current)")
+            logger.contextualized(with: "spm:package").debug("Loading \(path)")
 
             let jsonData: Data
             let source: String
 
-            if let path = configuration.jsonPackageManifestPath {
+            if packagePathArguments.isEmpty, let path = configuration.jsonPackageManifestPath {
                 jsonData = try Data(contentsOf: path.url)
                 source = "package manifest \(path.string)"
             } else {
-                let jsonString = try shell.exec(["swift", "package", "describe", "--type", "json"])
+                let jsonString = try shell.exec(["swift", "package"] + packagePathArguments + ["describe", "--type", "json"])
 
                 guard let data = jsonString.data(using: .utf8) else {
                     throw PeripheryError.packageError(message: "Failed to read swift package description.")

@@ -642,6 +642,8 @@ Enabled by default; [`--superfluous-ignore-comments`](options.md) (`superfluous_
 
 An ignore comment on a declaration that is in fact referenced ignores nothing. It is reported as `superfluousIgnoreCommand`, with the message `Superfluous ignore comment for class 'Theme' (declaration is referenced and should not be ignored)`, so that ignore comments do not outlive the reason they were added.
 
+With the report of [test-only declarations](#test-only-declarations), only the uses by the app count for a declaration outside the test targets: an ignore comment on a declaration that only test code uses is not superfluous, as the declaration would be reported as `testOnly` without it.
+
 Before:
 
 ```swift
@@ -865,11 +867,17 @@ func testLegacyBadge() {
 
 Delete the view with its snapshot test, or use it in the app again.
 
+An Xcode project that depends on a local Swift package (added with "Add Local..." in Xcode, an `XCLocalSwiftPackageReference` of the project file) is scanned with the package:
+
+- The Xcode build compiles the targets of the package that the app uses, but not its test targets, which `swift test` runs: with the option, outskirts also reads the units of those test targets from the SwiftPM index store of the package, in its `.build` folder, so a declaration of the package that only its tests use is reported too. Unless the scan skips the build, it builds them first with `swift build --build-tests` in the package directory; when it skips the build, it reads the index store `swift test` or `swift build --build-tests` left there. A package whose tests cannot be built or have no index store is named in a warning, and the uses in its test targets are not scanned. With `--exclude-tests`, the package tests are left out like the others. The other targets of the package that no scheme builds, such as a command-line tool, are read from the same index store for their uses of the package, which count as uses by the app; nothing located in them is reported. The test files of the package keep the results the files of an Xcode test target have: an unused declaration in them is reported as `unused`, as without the option for the test targets the schemes build.
+- The consumers of the modules of the package are the targets of the project, all scanned: [`retain_public`](options.md) and `retain_public_modules` still keep the public declarations of the package from being reported as unused, but they no longer make them used by the app. A public declaration of the package that only test code uses, the tests of the package or those of the app, is reported as `testOnly`; one that nothing uses is not.
+
 What is never reported: the code of the test targets, its helpers and fixtures included, is never `testOnly`; it keeps the results it had without the option. A declaration that the app uses as well as the tests, a retained declaration (but one retained for the tests alone) and a declaration kept by the [framework conventions](framework-conventions.md) of the app are not reported either. Without the option, the second walk does not run and the results are unchanged.
 
 Limits:
 
 - Test files are those of the test targets the project driver knows: SwiftPM test targets (with the test discovery and entry point modules SwiftPM generates for them on Linux), the test targets of the Xcode schemes and the `test_targets` of a generic project configuration. A file compiled into both an app target and a test target is not a test file, so its uses count as uses by the app.
+- A local package is one the Xcode project references by path: a package referenced only from a workspace, or added to the project as a plain folder reference, is not read, and `retain_public` keeps making its public declarations used by the app. A local package that another, unscanned project also uses has a consumer outside the scan: a public declaration that only this other project and tests use is reported as `testOnly`; exclude it with `report_exclude`.
 - With `--exclude-tests` (`exclude_tests`), the test targets are not indexed: nothing is test-only, and the declarations only tests use are reported as `unused`.
 - A String Catalog whose target the project driver does not know (the Xcode and generic drivers do not read the target membership of resources), and every `.metal` file, count as files of the app: a key or a Metal function that only a test target declares and uses is reported as `testOnly`.
 - A declaration whose name is written in an `#if` clause of the app is a root of the second walk, even when the clause names another declaration of the same name (`all`, `shared`), so it is not reported, nor what it references.

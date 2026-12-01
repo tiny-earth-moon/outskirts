@@ -32,6 +32,7 @@
           },
           "properties" : {
             "accessibility" : "internal",
+            "id" : "p2_23ujfuotm6z5eyq2tl4mfgzmjny3molz",
             "kind" : "class",
             "modules" : [
               "Lib"
@@ -64,6 +65,7 @@
           },
           "properties" : {
             "accessibility" : "public",
+            "id" : "p2_o3vwwwzoyx4ixn23sec76aq3edliicyv",
             "kind" : "function.free",
             "modules" : [
               "Lib"
@@ -96,6 +98,7 @@
           },
           "properties" : {
             "accessibility" : "internal",
+            "id" : "p2_54w7bulktspkxfvld3hcfkc7eo2nxueo",
             "kind" : "protocol",
             "modules" : [
               "Demo"
@@ -162,6 +165,7 @@
           },
           "properties" : {
             "accessibility" : "internal",
+            "id" : "p2_ehtzrkjr4u26oczvhxj65b6jdspcbxzk",
             "kind" : "module",
             "modules" : [
               "Lib"
@@ -194,6 +198,7 @@
           },
           "properties" : {
             "accessibility" : "internal",
+            "id" : "p2_6wqsskhnxt26vmowzfaob4lwagu2sl65",
             "kind" : "var.instance",
             "modules" : [
               "Lib"
@@ -226,6 +231,7 @@
           },
           "properties" : {
             "accessibility" : "internal",
+            "id" : "p2_ss2crh4v5mezzeqyr65n4ut5vjrbs4sc",
             "kind" : "var.static",
             "modules" : [
               "App"

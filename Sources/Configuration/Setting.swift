@@ -138,6 +138,17 @@ extension Setting where Value: RawRepresentable & CaseIterable & Sendable, Value
     }
 }
 
+extension Setting where Value: RawRepresentable & CaseIterable & Sendable, Value.RawValue == Int {
+    convenience init(key: String, defaultValue: Value) {
+        self.init(
+            key: key,
+            defaultValue: defaultValue,
+            kind: .intEnumeration(Value.allCases.map(\.rawValue)),
+            convert: SettingConverter.rawValue(of: Value.self)
+        )
+    }
+}
+
 /// The shape of the value a setting takes in the configuration file, from which the JSON Schema is generated.
 enum SettingValueKind: Equatable {
     case bool
@@ -150,6 +161,8 @@ enum SettingValueKind: Equatable {
     case pathList
     /// One of the given strings.
     case enumeration([String])
+    /// One of the given integers.
+    case intEnumeration([Int])
     /// A glob, `<glob>:kind1,kind2` or `{path, kinds}`, or a list of them.
     case reportExclude
 

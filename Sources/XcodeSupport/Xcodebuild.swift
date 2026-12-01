@@ -5,7 +5,7 @@ import Synchronization
 import SystemPackage
 
 public final class Xcodebuild {
-    private let shell: Shell
+    public let shell: Shell
     let logger: Logger
     /// The directory holding the DerivedData folders; `nil` uses the outskirts cache directory.
     public let cacheDirectory: FilePath?
@@ -51,9 +51,14 @@ public final class Xcodebuild {
 
     @discardableResult
     public func build(project: XcodeProjectlike, scheme: String, allSchemes: [String], additionalArguments: [String] = []) throws -> String {
+        try shell.exec(buildCommand(project: project, scheme: scheme, allSchemes: allSchemes, additionalArguments: additionalArguments))
+    }
+
+    /// The `xcodebuild` command that `build` runs, which `--print-commands` prints.
+    public func buildCommand(project: XcodeProjectlike, scheme: String, allSchemes: [String], additionalArguments: [String] = []) throws -> [String] {
         try Self.validateUserArguments(additionalArguments, setting: "build_arguments")
 
-        let xcodebuild = try [
+        return try [
             "xcodebuild",
             "-\(project.type)", project.path.lexicallyNormalized().string,
             "-scheme", scheme,
@@ -67,8 +72,6 @@ public final class Xcodebuild {
             "COMPILER_INDEX_STORE_ENABLE=YES",
             "INDEX_ENABLE_DATA_STORE=YES",
         ] + additionalArguments
-
-        return try shell.exec(xcodebuild)
     }
 
     /// The SDK names each target the scheme builds supports, by target name, as xcodebuild resolves them with the
@@ -281,7 +284,7 @@ public final class Xcodebuild {
         }
     }
 
-    func derivedDataPath(for project: XcodeProjectlike, schemes: [String], buildArguments: [String] = []) throws -> FilePath {
+    public func derivedDataPath(for project: XcodeProjectlike, schemes: [String], buildArguments: [String] = []) throws -> FilePath {
         try derivedDataPath(
             projectIdentifier: project.path.lexicallyNormalized().string,
             schemes: schemes,

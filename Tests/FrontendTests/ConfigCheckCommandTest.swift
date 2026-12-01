@@ -106,6 +106,62 @@ final class ConfigCheckCommandTest: XCTestCase {
         XCTAssertEqual(try check(["--strict"]).status, 1)
     }
 
+    #if os(macOS)
+        func testCheckProjectReportsAnUnknownSchemeWithTheExistingOnes() throws {
+            try write(".outskirts.yml", "project: \(Self.uikitProject)\nschemes: [UIKitProjct]\nexclude_targets: [Missing]\nvariant_configurations: [Debug, Staging]\n")
+
+            let output = try check(["--check-project"])
+
+            XCTAssertEqual(output.status, 1)
+            XCTAssertTrue(output.stderr.contains("error: 'schemes' names the scheme 'UIKitProjct', which the project does not have (did you mean 'UIKitProject'?). Existing schemes: 'LocalPackageTarget', 'NotificationServiceExtension', 'Scheme With Spaces', 'UIKitProject'."), output.stderr)
+            XCTAssertTrue(output.stderr.contains("'exclude_targets' names the target 'Missing'"), output.stderr)
+            XCTAssertTrue(output.stderr.contains("'variant_configurations' names the build configuration 'Staging'"), output.stderr)
+            XCTAssertTrue(output.stderr.contains("3 problems found"), output.stderr)
+            XCTAssertEqual(try check(["--check-project", "--exit-codes", "v2"]).status, 2)
+            XCTAssertEqual(try check([]).status, 0, "the project is checked only with --check-project")
+        }
+
+        func testCheckProjectAcceptsKnownSchemesTargetsAndConfigurations() throws {
+            try write(".outskirts.yml", "project: \(Self.uikitProject)\nschemes: [UIKitProject]\nexclude_targets: [UIKitProjectTests]\nvariant_configurations: [Release, all]\n")
+
+            let output = try check(["--check-project"])
+
+            XCTAssertEqual(output.status, 0, output.stderr)
+            XCTAssertEqual(output.stdout, ".outskirts.yml: ok\n")
+        }
+
+    #endif
+
+    func testCheckProjectReportsAMissingProject() throws {
+        try write(".outskirts.yml", "project: Missing.xcodeproj\nschemes: [App]\n")
+
+        let output = try check(["--check-project", "--exit-codes", "v2"])
+
+        XCTAssertEqual(output.status, 2)
+        XCTAssertTrue(output.stderr.contains("error: The project 'Missing.xcodeproj' does not exist."), output.stderr)
+    }
+
+    func testCheckProjectReportsAnUnknownPackageTarget() throws {
+        try write("Package.swift", "// swift-tools-version:5.9\nimport PackageDescription\nlet package = Package(name: \"Pkg\", targets: [.target(name: \"Core\")])\n")
+        try FileManager.default.createDirectory(at: directory.appendingPathComponent("Sources/Core"), withIntermediateDirectories: true)
+        try write("Sources/Core/Core.swift", "public struct Core {}\n")
+        try write(".outskirts.yml", "exclude_targets: [Core, Cor2]\n")
+
+        let output = try check(["--check-project"])
+
+        XCTAssertEqual(output.status, 1)
+        XCTAssertTrue(output.stderr.contains("error: 'exclude_targets' names the target 'Cor2', which the project does not have (did you mean 'Core'?). Existing targets: 'Core'."), output.stderr)
+        XCTAssertEqual(try check(["--check-project", "--exit-codes", "v2"]).status, 2)
+
+        try write(".outskirts.yml", "exclude_targets: [Core]\n")
+        XCTAssertEqual(try check(["--check-project"]).status, 0)
+    }
+
+    private static var uikitProject: String {
+        URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("XcodeTests/UIKitProject/UIKitProject.xcodeproj").path
+    }
+
     // MARK: - Private
 
     private struct Output {

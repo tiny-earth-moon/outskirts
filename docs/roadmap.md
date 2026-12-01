@@ -12,6 +12,11 @@ Issues carry a priority label, from `P1` (first) to `P3`.
 
 Recent releases, newest first:
 
+- **3.31.0** (2026-12-01): stable result ids and the `json-v2` format; version 3 baselines and `baseline migrate`; test-only code of local Swift packages in Xcode projects; `scan --print-commands`; `config check --check-project`; `fix` accepts `every_variant` scans.
+- **3.30.0** (2026-11-29): opt-in exit codes v2 (`--exit-codes v2`) that tell results from failures; stable rule ids, `outskirts list-rules`, `--enable-rule` and `--disable-rule`; comma-separated variant lists.
+- **3.29.0** (2026-11-27): code used only by tests reported as `testOnly` (`--report-test-only`); `--explain` names the files whose `#if` clauses keep a declaration.
+- **3.28.2** (2026-11-26): no redundant public result for an explicit `public` member of a `package` type used by another module of the package.
+- **3.28.1** (2026-11-25): no redundant public result for an explicit `public` member of an extension declared in another module than its type.
 - **3.28.0** (2026-11-23): preview of the 4.0 variant scan (`--every-variant`), which builds every platform, configuration and condition variant and scans them together; `clear-cache` and eviction fixes.
 - **3.27.0** (2026-11-20): unused parameters shadowed by `for`, `if let`, `case`, `catch` and closure bindings reported; trailing ignore comments on enum cases and empty extensions honored; unused system imports of generic projects; `--changed-lines` and `xcode` format fixes.
 - **3.26.0** (2026-11-17): String Catalog keys decided by the index store on macOS, so plain `String` literals no longer keep a key; keys passed to generic subscripts retained; first-line positions of files with a byte order mark fixed.
@@ -49,7 +54,7 @@ In order, each one opt-in (planned, and may change):
 
 - **Act on results**: `fix` covers unused String Catalog keys since 3.23.0; unused imports and redundant `public` follow once every variant is scanned.
 - **Every variant**: available as a preview since 3.28.0, see [Every variant (4.0 preview)](troubleshooting.md#every-variant-40-preview). It scans the union of platform and configuration variants as an opt-in, the prerequisite for removing unused imports and declarations with `fix`.
-- **New formats, opt-in in 3.x**: exit codes v2 (`--exit-codes v2`), a distinct `json-v2` format with relative paths, baseline v3 with a `baseline migrate` command, and configuration v2. The migration of baselines is planned for a 3.x release before 4.0.
+- **New formats, opt-in in 3.x**: after exit codes v2 (`--exit-codes v2`, since 3.30.0), a distinct `json-v2` format with relative paths, baseline v3 with a `baseline migrate` command, and configuration v2. The migration of baselines is planned for a 3.x release before 4.0.
 - **Notice release**: one last 3.x minor planned to carry deprecation warnings (shown even with `--quiet`) and a call for feedback on `every_variant`.
 - Opt-in analysis of enum cases only matched in patterns and never constructed.
 - Prebuilt binaries beyond macOS 27.
@@ -59,7 +64,7 @@ In order, each one opt-in (planned, and may change):
 The 4.0 theme: what ships on any platform or configuration is used; everything else is reported with a stable id and can be removed safely. No date is set, and the list may change with feedback. 4.0 is planned no earlier than one full minor release after the notice release and the feedback it gathers. Envisaged for 4.0:
 
 - `every_variant` on by default, scanning Debug only; Release on request. For Swift packages, retention by platform name stays until the platforms of the manifest are built.
-- Distinct, documented exit codes for results and for failures.
+- Distinct, documented exit codes for results and for failures by default: exit codes v2, opt-in since 3.30.0.
 - Baseline v3 for new files; older baselines are still read.
 - Swift 6.2 as the minimum toolchain.
 - Cleanup: remove `external_encodable_protocols`, the hidden `--no-color` flag and the Bazel shims, and a quieter index store mode.

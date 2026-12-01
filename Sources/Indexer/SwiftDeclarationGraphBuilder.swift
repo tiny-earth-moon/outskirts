@@ -173,7 +173,7 @@ struct SwiftDeclarationGraphBuilder {
     private mutating func associateLatentReferences() {
         for (usr, refs) in referencesByUsr {
             graph.withLock { graph in
-                if let decl = graph.declaration(withUsr: usr) {
+                if let decl = graph.declaration(withUsr: extensionUsrMap[usr] ?? usr) {
                     for ref in refs {
                         Self.associateUnsafe(ref, with: decl)
                     }

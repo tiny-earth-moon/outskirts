@@ -79,6 +79,10 @@ final class FormatterTests: XCTestCase {
     private func assertMatchesGolden(_ format: OutputFormat, named name: String, file: StaticString = #filePath, line: UInt = #line) throws {
         root = format.requiresRelativePaths ? FilePath.current.string : ""
         let output = try XCTUnwrap(format.formatter.init(configuration: Configuration(), logger: logger).format(results(), colored: false), file: file, line: line)
+        try assertMatchesGolden(output, named: name, format: format, file: file, line: line)
+    }
+
+    private func assertMatchesGolden(_ output: String, named name: String, format: OutputFormat, file: StaticString = #filePath, line: UInt = #line) throws {
         let url = goldenDirectory.appendingPathComponent(name)
 
         if ProcessInfo.processInfo.environment["PERIPHERY_UPDATE_GOLDEN"] != nil {
@@ -104,5 +108,18 @@ final class FormatterTests: XCTestCase {
 
     func testAgentOutput_matchesTheGoldenFile() throws {
         try assertMatchesGolden(.agent, named: "agent.txt")
+    }
+
+    /// `json-v2` paths are relative to the project root, which the fixture sets, along with the tool version, so that
+    /// the file depends neither on the checkout nor on the release.
+    func testJsonV2Output_matchesTheGoldenFile() throws {
+        let configuration = Configuration()
+        configuration.projectRoot = "/Project"
+        let formatter = JsonV2Formatter(configuration: configuration, logger: logger)
+        formatter.toolVersion = "0.0.0"
+        root = ""
+
+        let output = try XCTUnwrap(formatter.format(results(), colored: false))
+        try assertMatchesGolden(output, named: "json-v2.json", format: .jsonV2)
     }
 }

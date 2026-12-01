@@ -15,6 +15,8 @@ public final class XcodeWorkspace: XcodeProjectlike {
     private let xcworkspace: XCWorkspace
 
     public private(set) var targets: Set<XcodeTarget> = []
+    /// The directories of the local Swift packages of the projects of the workspace.
+    public private(set) var localPackagePaths: Set<FilePath> = []
 
     public required init(path: FilePath, xcodebuild: Xcodebuild, configuration: Configuration, logger: Logger, shell: Shell) throws {
         logger.contextualized(with: "xcode:workspace").debug("Loading \(path)")
@@ -43,6 +45,7 @@ public final class XcodeWorkspace: XcodeProjectlike {
         targets = projects.reduce(into: .init()) { result, project in
             result.formUnion(project.targets)
         }
+        localPackagePaths = projects.flatMapSet(\.localPackagePaths)
     }
 
     public func schemes(additionalArguments: [String]) throws -> Set<String> {

@@ -132,16 +132,20 @@ struct JSONSchemaValidator {
         return node as? [String: Any]
     }
 
-    /// JSONSerialization decodes booleans as `NSNumber` on Darwin, where `as? Bool` also accepts 0 and 1, and as
-    /// `Bool` on Linux.
+    /// JSONSerialization decodes booleans as boolean `NSNumber`s, where `as? Bool` also accepts 0 and 1.
     private func isBoolean(_ value: Any) -> Bool {
         #if canImport(Darwin)
             guard let number = value as? NSNumber else { return false }
 
             return CFGetTypeID(number) == CFBooleanGetTypeID()
         #else
-            // `NSNumber` bridges to `Bool` for 0 and 1 on Linux, so only the exact dynamic type counts.
-            return type(of: value) == Bool.self
+            // Linux has no CFBoolean: a boolean `NSNumber` has the class of `NSNumber(value: true)`.
+            if type(of: value) == Bool.self {
+                return true
+            }
+            guard let number = value as? NSNumber else { return false }
+
+            return type(of: number) == type(of: NSNumber(value: true))
         #endif
     }
 

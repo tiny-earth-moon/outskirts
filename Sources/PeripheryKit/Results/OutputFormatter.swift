@@ -12,12 +12,19 @@ public protocol OutputFormatter: AnyObject {
     /// Whether the output only makes sense with paths relative to the project root, whatever `relativeResults` says.
     static var requiresRelativePaths: Bool { get }
 
+    /// Whether the paths are relative to the project root, whatever `relativeResultsBase` says.
+    static var pathsRelativeToProjectRoot: Bool { get }
+
     init(configuration: Configuration, logger: Logger)
     func format(_ results: [ScanResult], colored: Bool) throws -> String?
 }
 
 public extension OutputFormatter {
     static var requiresRelativePaths: Bool {
+        false
+    }
+
+    static var pathsRelativeToProjectRoot: Bool {
         false
     }
 }
@@ -56,7 +63,8 @@ extension OutputFormatter {
     }
 
     /// The keys that Code Climate and GitLab Code Quality issues share. `lines.end` is part of the Code Climate
-    /// location only: the GitLab report has `begin` alone.
+    /// location only: the GitLab report has `begin` alone. `id` is the stable result id, an extra key that both
+    /// formats ignore; `fingerprint` stays the key they match issues with.
     func codeQualityIssue(_ result: ScanResult, colored: Bool, includesEndLine: Bool) -> [AnyHashable: Any] {
         let location = declarationLocation(from: result.declaration)
         let description = describe(result, colored: colored)
@@ -73,6 +81,7 @@ extension OutputFormatter {
             "description": description,
             "check_name": result.annotation.name,
             "fingerprint": fingerprint(of: result),
+            "id": result.id,
             "location": [
                 "path": outputPath(location).url.relativePath,
                 "lines": lines,
@@ -81,7 +90,8 @@ extension OutputFormatter {
     }
 
     /// Identifies a result from one scan to the next: a SHA-256 of its rule and of its ids, so that two results of
-    /// the same declaration differ, and that no path or position enters it.
+    /// the same declaration differ, and that no path or position enters it. CI services match results with it, so it
+    /// never changes; the stable result id (`ResultId`) is published next to it.
     func fingerprint(of result: ScanResult) -> String {
         let input = ([result.annotation.name] + result.usrs.sorted()).joined(separator: "\n")
         return SHA256.hexDigest(of: Data(input.utf8))
@@ -162,7 +172,9 @@ extension OutputFormatter {
 
     /// The directory that result paths are made relative to: `relative_results_base`, or the project root.
     var relativeResultsBase: FilePath {
-        configuration.relativeResultsBase?.makeAbsolute(relativeTo: currentFilePath) ?? currentFilePath
+        guard !Self.pathsRelativeToProjectRoot else { return currentFilePath }
+
+        return configuration.relativeResultsBase?.makeAbsolute(relativeTo: currentFilePath) ?? currentFilePath
     }
 
     func outputPath(_ location: Location) -> FilePath {
@@ -261,6 +273,10 @@ public extension OutputFormat {
         formatter.requiresRelativePaths
     }
 
+    var pathsRelativeToProjectRoot: Bool {
+        formatter.pathsRelativeToProjectRoot
+    }
+
     var formatter: OutputFormatter.Type {
         switch self {
         case .xcode:
@@ -271,6 +287,8 @@ public extension OutputFormat {
             CodeClimateFormatter.self
         case .json:
             JsonFormatter.self
+        case .jsonV2:
+            JsonV2Formatter.self
         case .checkstyle:
             CheckstyleFormatter.self
         case .githubActions:
