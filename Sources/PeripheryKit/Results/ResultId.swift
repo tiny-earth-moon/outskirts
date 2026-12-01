@@ -10,8 +10,8 @@ import Foundation
 /// lowercase RFC 4648 base32 without padding: 32 characters, which 160 bits fill exactly, and which survive a
 /// case-insensitive file system or search. The rule is part of the hash, so that two results of one declaration
 /// differ. The CI fingerprints (`fingerprint(of:)`) are a separate, older contract, left as they are.
-public enum ResultId {
-    public static let prefix = "p2_"
+enum ResultId {
+    static let prefix = "p2_"
 
     private static let hashByteCount = 20
     private static let alphabet = Array("abcdefghijklmnopqrstuvwxyz234567")
