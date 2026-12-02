@@ -166,7 +166,7 @@ struct RetentionOptions: ParsableArguments {
     @Option(parsing: .upToNextOption, help: "Property types to retain if the property is assigned, but never read")
     var retainAssignOnlyPropertyTypes: [String] = defaultConfiguration.$retainAssignOnlyPropertyTypes.defaultValue
 
-    @Option(parsing: .upToNextOption, help: "Names of external protocols that inherit Encodable. Properties and CodingKey enums of types conforming to these protocols will be retained")
+    @Option(parsing: .upToNextOption, help: "Deprecated, removed in 4.0: use --external-codable-protocols. Names of external protocols that inherit Encodable. Properties and CodingKey enums of types conforming to these protocols will be retained")
     var externalEncodableProtocols: [String] = defaultConfiguration.$externalEncodableProtocols.defaultValue
 
     @Option(parsing: .upToNextOption, help: "Names of external protocols that inherit Codable. Properties and CodingKey enums of types conforming to these protocols will be retained")

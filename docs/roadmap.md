@@ -12,6 +12,7 @@ Issues carry a priority label, from `P1` (first) to `P3`.
 
 Recent releases, newest first:
 
+- **3.32.0** (2026-12-02): notice release for 4.0: deprecation warnings, a notice on single-build Xcode scans, update notices bounded to the installed major, and the [migrating to 4.0](migrating-to-4.0.md) guide.
 - **3.31.0** (2026-12-01): stable result ids and the `json-v2` format; version 3 baselines and `baseline migrate`; test-only code of local Swift packages in Xcode projects; `scan --print-commands`; `config check --check-project`; `fix` accepts `every_variant` scans.
 - **3.30.0** (2026-11-29): opt-in exit codes v2 (`--exit-codes v2`) that tell results from failures; stable rule ids, `outskirts list-rules`, `--enable-rule` and `--disable-rule`; comma-separated variant lists.
 - **3.29.0** (2026-11-27): code used only by tests reported as `testOnly` (`--report-test-only`); `--explain` names the files whose `#if` clauses keep a declaration.
@@ -61,7 +62,7 @@ In order, each one opt-in (planned, and may change):
 
 ## Toward 4.0
 
-The 4.0 theme: what ships on any platform or configuration is used; everything else is reported with a stable id and can be removed safely. No date is set, and the list may change with feedback. 4.0 is planned no earlier than one full minor release after the notice release and the feedback it gathers. Envisaged for 4.0:
+The 4.0 theme: what ships on any platform or configuration is used; everything else is reported with a stable id and can be removed safely. No date is set, and the list may change with feedback. 4.0 is planned no earlier than one full minor release after the notice release and the feedback it gathers. Envisaged for 4.0 (see [Migrating to 4.0](migrating-to-4.0.md) for what to do now):
 
 - `every_variant` on by default, scanning Debug only; Release on request. For Swift packages, retention by platform name stays until the platforms of the manifest are built.
 - Distinct, documented exit codes for results and for failures by default: exit codes v2, opt-in since 3.30.0.

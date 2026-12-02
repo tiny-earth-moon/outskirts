@@ -10,6 +10,7 @@ outskirts explores your Swift project, builds a map of what refers to what, and 
 
 - [Getting started](getting-started.md)
 - [Migrating from Periphery](migrating-from-periphery.md)
+- [Migrating to 4.0](migrating-to-4.0.md)
 - [Configuration](configuration.md)
 
 ## Explore

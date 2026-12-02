@@ -195,7 +195,7 @@ struct Payload: Encodable {
 }
 ```
 
-If `Codable` conformance is declared by a protocol in an external module not scanned by outskirts, identify the protocols as `Codable` with `--external-codable-protocols "ExternalProtocol"`, or as `Encodable` with `--external-encodable-protocols`; the properties and `CodingKey` enums of conforming types are then retained.
+If `Codable` conformance is declared by a protocol in an external module not scanned by outskirts, identify the protocols as `Codable` with `--external-codable-protocols "ExternalProtocol"`; the properties and `CodingKey` enums of conforming types are then retained. `--external-encodable-protocols` (`external_encodable_protocols`), which has the same effect, is deprecated and will be removed in 4.0.
 
 ## Equatable and Hashable
 

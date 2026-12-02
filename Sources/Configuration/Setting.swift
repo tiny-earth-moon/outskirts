@@ -34,6 +34,9 @@ extension AbstractSetting {
     private let normalize: (Value) -> Value
     private var value: Value
 
+    /// Whether the user gave the setting, in the configuration file or on the command line, whatever its value.
+    public internal(set) var isGiven = false
+
     init(
         key: String,
         defaultValue: Value,
@@ -68,6 +71,7 @@ extension AbstractSetting {
 
     func assign(_ newValue: Any, reportedKey: String?) -> String? {
         let key = reportedKey ?? key
+        isGiven = true
 
         do {
             let conversion = try convert(newValue)

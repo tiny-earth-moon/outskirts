@@ -122,6 +122,10 @@
         public func build() throws {
             guard !configuration.skipBuild else { return }
 
+            if !configuration.$everyVariant.isGiven, let notice = Self.singleBuildNotice(sdks: project.targets.subtracting(excludedTargets()).reduce(into: []) { $0.formUnion($1.supportedSDKs) }) {
+                logger.warn(notice, canQuiet: false)
+            }
+
             for build in try builds() {
                 try self.build(build)
             }
@@ -301,6 +305,15 @@
         private static func testTargetNames(of targets: Set<XcodeTarget>) -> Set<String> {
             let (tests, others) = (targets.filter(\.isTestTarget), targets.filter { !$0.isTestTarget })
             return Set(tests.map(\.name)).subtracting(others.map(\.name))
+        }
+
+        /// Announces that 4.0 builds each platform by default, for a project whose scanned targets support several
+        /// platforms and that `every_variant` leaves unset; `sdks` are the SDK names the project file gives the
+        /// scanned targets, so that no xcodebuild runs for it.
+        static func singleBuildNotice(sdks: Set<String>) -> String? {
+            guard sdks.compactMapSet(IndexPlatform.init(sdk:)).count > 1 else { return nil }
+
+            return "outskirts 4.0 will build each platform of this project (Debug) by default instead of a single build; pass '--no-every-variant' to keep the single build."
         }
 
         /// The SDK names each target supports, by target name.

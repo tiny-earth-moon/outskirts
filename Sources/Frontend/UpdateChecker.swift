@@ -14,7 +14,7 @@ final class UpdateChecker: Sendable {
     /// Only the xcode format performs the update check, because it may interfere with parsing json and csv.
     private let isEnabled: Bool
     private let urlSession: URLSession
-    private let latestReleaseURL: URL
+    private let releasesURL: URL
     private let semaphore: DispatchSemaphore
     /// Written on the URLSession callback queue, read on the caller's thread.
     private let state = Mutex<(latestVersion: String?, error: Error?)>((nil, nil))
@@ -27,7 +27,7 @@ final class UpdateChecker: Sendable {
         config.timeoutIntervalForRequest = Self.requestTimeout
         config.timeoutIntervalForResource = Self.requestTimeout
         urlSession = URLSession(configuration: config)
-        latestReleaseURL = UpdateNotice.latestReleaseURL
+        releasesURL = UpdateNotice.releasesURL
         semaphore = DispatchSemaphore(value: 0)
     }
 
@@ -38,7 +38,7 @@ final class UpdateChecker: Sendable {
     func run() {
         guard isEnabled else { return }
 
-        var urlRequest = URLRequest(url: latestReleaseURL)
+        var urlRequest = URLRequest(url: releasesURL)
         urlRequest.setValue("application/vnd.github.v3+json", forHTTPHeaderField: "Accept")
 
         let task = urlSession.dataTask(with: urlRequest) { [weak self] data, _, error in
@@ -51,7 +51,7 @@ final class UpdateChecker: Sendable {
                 return
             }
 
-            switch Self.latestVersion(fromResponse: data) {
+            switch Self.latestVersion(fromResponse: data, localVersion: PeripheryVersion) {
             case let .success(tagName):
                 state.withLock { $0.latestVersion = tagName }
             case let .failure(error):
@@ -65,32 +65,50 @@ final class UpdateChecker: Sendable {
     }
 
     static let requestTimeout: TimeInterval = 30
-    static let maximumResponseSize = 64 * 1024
+    static let maximumResponseSize = 8 * 1024 * 1024
 
-    /// Extracts the release tag from a latest-release response, accepting only a plain version made of digits and dots.
-    static func latestVersion(fromResponse data: Data?) -> Result<String, PeripheryError> {
+    /// Picks the highest published release (no draft, no prerelease, plain version tag) whose major equals the local major.
+    static func latestVersion(fromResponse data: Data?, localVersion: String) -> Result<String, PeripheryError> {
         guard let data else {
-            return .failure(.updateCheckError(message: "Empty latest release response."))
+            return .failure(.updateCheckError(message: "Empty release list response."))
         }
         guard data.count <= maximumResponseSize else {
-            return .failure(.updateCheckError(message: "Latest release response is \(data.count) bytes, larger than the \(maximumResponseSize) bytes limit."))
+            return .failure(.updateCheckError(message: "Release list response is \(data.count) bytes, larger than the \(maximumResponseSize) bytes limit."))
         }
 
         let jsonObject: Any
         do {
             jsonObject = try JSONSerialization.jsonObject(with: data, options: [])
         } catch {
-            return .failure(.updateCheckError(message: "Latest release response is not valid JSON: \(error.localizedDescription)"))
+            return .failure(.updateCheckError(message: "Release list response is not valid JSON: \(error.localizedDescription)"))
         }
 
-        guard let tagName = (jsonObject as? [AnyHashable: Any])?["tag_name"] as? String else {
-            return .failure(.updateCheckError(message: "Failed to identify latest release tag."))
-        }
-        guard isPlainVersion(tagName) else {
-            return .failure(.updateCheckError(message: "Ignoring latest release tag that is not a plain version."))
+        guard let releases = jsonObject as? [Any] else {
+            return .failure(.updateCheckError(message: "Release list response is not a list."))
         }
 
-        return .success(tagName)
+        let localMajor = major(of: localVersion)
+        let candidates = releases.compactMap { element -> String? in
+            guard let release = element as? [AnyHashable: Any],
+                  release["draft"] as? Bool == false,
+                  release["prerelease"] as? Bool == false,
+                  let tagName = release["tag_name"] as? String,
+                  isPlainVersion(tagName),
+                  major(of: tagName) == localMajor
+            else { return nil }
+
+            return tagName
+        }
+
+        guard let highest = candidates.max(by: { $1.isVersion(greaterThan: $0) }) else {
+            return .failure(.updateCheckError(message: "No published release found for major version \(localMajor)."))
+        }
+
+        return .success(highest)
+    }
+
+    private static func major(of version: String) -> Substring {
+        version.prefix { $0 != "." }
     }
 
     static func isPlainVersion(_ value: String) -> Bool {

@@ -2,10 +2,10 @@
 import XCTest
 
 final class UpdateNoticeTest: XCTestCase {
-    func testLatestReleaseURL_pointsToForkRepository() {
+    func testReleasesURL_listsForkRepositoryReleases() {
         XCTAssertEqual(
-            UpdateNotice.latestReleaseURL.absoluteString,
-            "https://api.github.com/repos/tiny-earth-moon/outskirts/releases/latest"
+            UpdateNotice.releasesURL.absoluteString,
+            "https://api.github.com/repos/tiny-earth-moon/outskirts/releases?per_page=100"
         )
     }
 

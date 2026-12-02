@@ -226,7 +226,7 @@
       "default": false
     },
     "disable_platform_conditional_retention": {
-      "description": "Do not retain declarations unavailable on a platform or referenced from platform conditional compilation blocks.",
+      "description": "Do not retain declarations unavailable on a platform or referenced from platform conditional compilation blocks. Deprecated for Xcode projects, where 4.0 scans each platform instead; it stays for Swift packages.",
       "type": "boolean",
       "default": true
     },
@@ -297,7 +297,7 @@
       "default": []
     },
     "external_encodable_protocols": {
-      "description": "External protocols that inherit Encodable; the properties and CodingKey enums of conforming types are retained.",
+      "description": "Deprecated, removed in 4.0: use external_codable_protocols, which has the same effect. External protocols that inherit Encodable; the properties and CodingKey enums of conforming types are retained.",
       "type": [
         "array",
         "string"

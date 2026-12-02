@@ -367,12 +367,14 @@ public final class Configuration {
         guard let value else { return }
 
         self[keyPath: path].wrappedValue = value
+        self[keyPath: path].isGiven = true
     }
 
     public func apply<T: Equatable>(_ path: KeyPath<Configuration, Setting<T?>>, _ value: T?) {
         guard let value else { return }
 
         self[keyPath: path].wrappedValue = value
+        self[keyPath: path].isGiven = true
     }
 
     /// Whether some public declarations are retained, by `retain_public` or `retain_public_modules`.

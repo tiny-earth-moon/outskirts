@@ -1,3 +1,14 @@
+## 3.32.0 (2026-12-02)
+
+3.32.0 is the notice release for outskirts 4.0: it warns about what 4.0 changes or removes, and nothing changes in your results. See the new "Migrating to 4.0" guide, and please try `--every-variant` on your project and report what you find.
+
+##### Enhancements
+
+- Deprecation warnings, printed on stderr once per run, even with `--quiet`: `--no-color` (use `--color never`), `external_encodable_protocols` (use `external_codable_protocols`), `disable_platform_conditional_retention` when it is set on an Xcode project (it has no effect there from 4.0, which scans each platform; Swift packages keep it), and a toolchain older than Swift 6.2, the 4.0 minimum. The error for the removed Bazel options and keys now says 4.0 no longer recognizes them.
+- A scan of an Xcode project that targets several platforms, without `every_variant`, prints a one-line notice that 4.0 builds each platform (Debug) by default; `every_variant: false` (`--no-every-variant`) keeps the single build and silences it.
+- The update notice only offers the newest stable release of the installed major version: 3.x users are not pointed to 4.0.
+- New guide, "Migrating to 4.0": what is planned to change, what to do now on 3.x, and how to stay on 3.x (maintenance releases, the GitHub Action `v1` tag, pinning).
+
 ## 3.31.0 (2026-12-01)
 
 ##### Enhancements

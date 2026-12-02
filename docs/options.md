@@ -94,7 +94,7 @@ Arguments passed to the underlying build tool (swift build or xcodebuild).
 
 Key `build_arguments` · list of strings · default empty.
 
-See [Migrating from Periphery: What changed since Periphery 3.x](migrating-from-periphery.md#what-changed-since-periphery-3x), [Configuration: Build arguments](configuration.md#build-arguments).
+See [Migrating from Periphery: What changed since Periphery 3.x](migrating-from-periphery.md#what-changed-since-periphery-3x), [Migrating to 4.0: Every variant by default](migrating-to-4.0.md#every-variant-by-default), [Migrating to 4.0: What to do now on 3.x](migrating-to-4.0.md#what-to-do-now-on-3x), [Configuration: Build arguments](configuration.md#build-arguments).
 
 ### `xcode_list_arguments`
 
@@ -118,7 +118,7 @@ Skip the project build step.
 
 Key `skip_build` · flag, `--no-skip-build` to switch off · default `false`.
 
-See [Getting started: How a scan works](getting-started.md#how-a-scan-works), [Getting started: Xcode projects](getting-started.md#xcode-projects), [Configuration: Build arguments](configuration.md#build-arguments), [Continuous integration: Reusing the build](ci.md#reusing-the-build).
+See [Getting started: How a scan works](getting-started.md#how-a-scan-works), [Getting started: Xcode projects](getting-started.md#xcode-projects), [Migrating to 4.0: Every variant by default](migrating-to-4.0.md#every-variant-by-default), [Migrating to 4.0: What to do now on 3.x](migrating-to-4.0.md#what-to-do-now-on-3x).
 
 ### `--skip-schemes-validation`
 
@@ -174,7 +174,7 @@ Since 3.28.0.
 
 Key `every_variant` · flag, `--no-every-variant` to switch off · default `false`.
 
-See [Troubleshooting: Every variant (4.0 preview)](troubleshooting.md#every-variant-40-preview), [Roadmap: Published](roadmap.md#published), [Fixing unused String Catalog keys: Partial scans](fix.md#partial-scans), [Roadmap: Next](roadmap.md#next).
+See [Migrating to 4.0: Every variant by default](migrating-to-4.0.md#every-variant-by-default), [Troubleshooting: Every variant (4.0 preview)](troubleshooting.md#every-variant-40-preview), [Roadmap: Published](roadmap.md#published), [Migrating to 4.0: What to do now on 3.x](migrating-to-4.0.md#what-to-do-now-on-3x).
 
 ### `--variant-platforms`
 
@@ -184,7 +184,7 @@ Since 3.28.0.
 
 Key `variant_platforms` · list of strings · default empty.
 
-See [Troubleshooting: Every variant (4.0 preview)](troubleshooting.md#every-variant-40-preview).
+See [Troubleshooting: Every variant (4.0 preview)](troubleshooting.md#every-variant-40-preview), [Migrating to 4.0: Every variant by default](migrating-to-4.0.md#every-variant-by-default).
 
 ### `--variant-configurations`
 
@@ -418,11 +418,11 @@ See [Analysis: Superfluous ignore comments](analysis.md#superfluous-ignore-comme
 
 ### `--disable-platform-conditional-retention`
 
-Do not retain declarations unavailable on a platform or referenced from platform conditional compilation blocks.
+Do not retain declarations unavailable on a platform or referenced from platform conditional compilation blocks. Deprecated for Xcode projects, where 4.0 scans each platform instead; it stays for Swift packages.
 
 Key `disable_platform_conditional_retention` · flag, `--no-disable-platform-conditional-retention` to switch off · default `true`.
 
-See [Framework conventions and retention: Platform conditionals](framework-conventions.md#platform-conditionals), [Troubleshooting: Scanning several platforms or configurations](troubleshooting.md#scanning-several-platforms-or-configurations).
+See [Framework conventions and retention: Platform conditionals](framework-conventions.md#platform-conditionals), [Troubleshooting: Scanning several platforms or configurations](troubleshooting.md#scanning-several-platforms-or-configurations), [Migrating to 4.0: Every variant by default](migrating-to-4.0.md#every-variant-by-default), [Migrating to 4.0: What to do now on 3.x](migrating-to-4.0.md#what-to-do-now-on-3x).
 
 ### `--detect-unused-asset-catalog-colors`
 
@@ -592,11 +592,11 @@ See [Analysis: Unused imports](analysis.md#unused-imports), [Analysis: System fr
 
 ### `--external-encodable-protocols`
 
-External protocols that inherit Encodable; the properties and CodingKey enums of conforming types are retained.
+Deprecated, removed in 4.0: use external_codable_protocols, which has the same effect. External protocols that inherit Encodable; the properties and CodingKey enums of conforming types are retained.
 
 Key `external_encodable_protocols` · list of strings · default empty.
 
-See [Framework conventions and retention: Codable](framework-conventions.md#codable), [Roadmap: Toward 4.0](roadmap.md#toward-40).
+See [Framework conventions and retention: Codable](framework-conventions.md#codable), [Migrating to 4.0: Removals](migrating-to-4.0.md#removals), [Migrating to 4.0: What to do now on 3.x](migrating-to-4.0.md#what-to-do-now-on-3x), [Roadmap: Toward 4.0](roadmap.md#toward-40).
 
 ### `--external-codable-protocols`
 
@@ -604,7 +604,7 @@ External protocols that inherit Codable; the properties and CodingKey enums of c
 
 Key `external_codable_protocols` · list of strings · default empty.
 
-See [Framework conventions and retention: Codable](framework-conventions.md#codable).
+See [Framework conventions and retention: Codable](framework-conventions.md#codable), [Migrating to 4.0: Removals](migrating-to-4.0.md#removals), [Migrating to 4.0: What to do now on 3.x](migrating-to-4.0.md#what-to-do-now-on-3x).
 
 ### `--external-test-case-classes`
 
@@ -710,7 +710,7 @@ Print only the results, and the configuration file warnings on stderr.
 
 Key `quiet` · flag, `--no-quiet` to switch off · default `false`.
 
-See [Getting started: Results and messages](getting-started.md#results-and-messages), [Output formats: Writing to a file](output-formats.md#writing-to-a-file), [Continuous integration: Reusing the build](ci.md#reusing-the-build), [Continuous integration: Quiet reports](ci.md#quiet-reports).
+See [Getting started: Results and messages](getting-started.md#results-and-messages), [Migrating to 4.0](migrating-to-4.0.md), [Output formats: Writing to a file](output-formats.md#writing-to-a-file), [Continuous integration: Reusing the build](ci.md#reusing-the-build).
 
 ### `--verbose`
 
@@ -726,7 +726,7 @@ Colored output mode. `--no-color` is a hidden alias of `--color never`.
 
 Key `color` · one of `auto`, `always`, `never` · default `auto`.
 
-See [Output formats: xcode](output-formats.md#xcode).
+See [Migrating to 4.0: Removals](migrating-to-4.0.md#removals), [Migrating to 4.0: What to do now on 3.x](migrating-to-4.0.md#what-to-do-now-on-3x), [Output formats: xcode](output-formats.md#xcode).
 
 ### `--strict`
 
@@ -744,7 +744,7 @@ Exit status contract: v1 exits with status 1 on any failure; v2 exits with 1 for
 
 Key `exit_codes` · one of `v1`, `v2` · default `v1`.
 
-See [Getting started: Commands](getting-started.md#commands), [Getting started: Exit status](getting-started.md#exit-status), [Configuration: Checking a configuration file](configuration.md#checking-a-configuration-file), [Baselines: Version 3 and baseline migrate](baselines.md#version-3-and-baseline-migrate).
+See [Getting started: Commands](getting-started.md#commands), [Getting started: Exit status](getting-started.md#exit-status), [Migrating to 4.0: Exit codes v2 by default](migrating-to-4.0.md#exit-codes-v2-by-default), [Migrating to 4.0: What to do now on 3.x](migrating-to-4.0.md#what-to-do-now-on-3x).
 
 ### `--disable-update-check`
 
@@ -770,7 +770,7 @@ Write the results to a baseline file, keeping the entries of baseline.
 
 Key `write_baseline` · string · default none.
 
-See [Getting started: How a scan works](getting-started.md#how-a-scan-works), [Configuration: Paths](configuration.md#paths), [Baselines: Options](baselines.md#options), [Baselines: File format](baselines.md#file-format).
+See [Getting started: How a scan works](getting-started.md#how-a-scan-works), [Migrating to 4.0: Baseline v3 for new files](migrating-to-4.0.md#baseline-v3-for-new-files), [Configuration: Paths](configuration.md#paths), [Baselines: Options](baselines.md#options).
 
 ### `--prune-baseline`
 
@@ -778,7 +778,7 @@ Rewrite the baseline file keeping only the entries that still match a result; re
 
 Key `prune_baseline` · flag, `--no-prune-baseline` to switch off · default `false`.
 
-See [Baselines: Options](baselines.md#options), [Baselines: File format](baselines.md#file-format), [Baselines: Version 3 and baseline migrate](baselines.md#version-3-and-baseline-migrate), [Baselines: Baseline ratchet](baselines.md#baseline-ratchet).
+See [Migrating to 4.0: What to do now on 3.x](migrating-to-4.0.md#what-to-do-now-on-3x), [Baselines: Options](baselines.md#options), [Baselines: File format](baselines.md#file-format), [Baselines: Version 3 and baseline migrate](baselines.md#version-3-and-baseline-migrate).
 
 ### `--strict-baseline`
 
@@ -786,7 +786,7 @@ Exit with status 1 if the baseline holds entries that no longer match; requires 
 
 Key `strict_baseline` · flag, `--no-strict-baseline` to switch off · default `false`.
 
-See [Getting started: Exit codes v1 (default)](getting-started.md#exit-codes-v1-default), [Getting started: Exit codes v2](getting-started.md#exit-codes-v2), [Baselines: Options](baselines.md#options), [Baselines: Version 3 and baseline migrate](baselines.md#version-3-and-baseline-migrate).
+See [Getting started: Exit codes v1 (default)](getting-started.md#exit-codes-v1-default), [Getting started: Exit codes v2](getting-started.md#exit-codes-v2), [Migrating to 4.0: Every variant by default](migrating-to-4.0.md#every-variant-by-default), [Migrating to 4.0: Exit codes v2 by default](migrating-to-4.0.md#exit-codes-v2-by-default).
 
 ### `--baseline-format`
 

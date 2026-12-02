@@ -66,7 +66,7 @@ public enum PeripheryError: Error, LocalizedError, CustomStringConvertible {
         case let .unknownGitRef(ref):
             return "The '--changed-since' ref '\(ref)' does not name a commit in this repository. Fetch it first (CI checkouts are often shallow) or pass another ref."
         case let .removedBazelOption(option):
-            return "\(option) is no longer supported: Bazel support was removed in 3.13.0. The agoodkind/periphery fork maintains a Bazel mode."
+            return "\(option) is no longer supported: Bazel support was removed in 3.13.0, and outskirts 4.0 will no longer recognize the Bazel options and keys. The agoodkind/periphery fork maintains a Bazel mode."
         case let .underlyingError(error):
             return describe(error)
         case let .invalidScheme(name, project):

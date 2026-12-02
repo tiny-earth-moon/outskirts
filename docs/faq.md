@@ -38,7 +38,7 @@ Only when you ask: `outskirts fix --apply` removes unused keys from String Catal
 
 ## Does it send data anywhere?
 
-The update check asks GitHub whether a newer release exists; turn it off with `--disable-update-check`. Nothing else leaves your machine.
+The update check asks GitHub whether a newer release of your major version exists (a new major is never offered); turn it off with `--disable-update-check`. Nothing else leaves your machine.
 
 ## How do I report a bug or contribute?
 

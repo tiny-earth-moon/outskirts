@@ -108,6 +108,13 @@ Each variant gets its own DerivedData or scratch path, so the build time and dis
 
 Code under an `#if` that no variant compiles is still reported: add the variant that compiles it. With [`--index-store-path`](options.md#--index-store-path) or [`--derived-data-path`](options.md#--derived-data-path), `every_variant` is ignored and the given stores are scanned as they are.
 
+### Xcode projects in 4.0
+
+Since 3.32.0, outskirts warns about two changes that 4.0 brings to Xcode projects, even with `--quiet`:
+
+- **Every platform by default**: 4.0 builds each platform the scanned targets support (Debug), as `every_variant` does now. When a project targets more than one platform and `every_variant` is not set, the scan says so once; pass `--no-every-variant` to keep the single build, which also silences the notice. Scans of given index stores are not concerned.
+- **`disable_platform_conditional_retention`**: it has no effect on Xcode projects from 4.0, which scans each platform instead. Setting it, to either value, on an Xcode project prints a deprecation warning; Swift packages keep the option.
+
 ## Scanning several platforms or configurations
 
 Since 3.21.0.

@@ -33,6 +33,29 @@ enum ScanPreflight {
         return warnings
     }
 
+    /// Describes the deprecated options in use, each removed in 4.0; `noColor` is the hidden `--no-color` flag, which
+    /// never reaches the configuration.
+    static func deprecationWarnings(of configuration: Configuration, noColor: Bool) -> [String] {
+        var warnings: [String] = []
+
+        if noColor {
+            warnings.append("'--no-color' is deprecated and will be removed in 4.0; use '--color never' instead.")
+        }
+
+        if !configuration.externalEncodableProtocols.isEmpty {
+            warnings.append("'external_encodable_protocols' ('--external-encodable-protocols') is deprecated and will be removed in 4.0; use 'external_codable_protocols' ('--external-codable-protocols') instead.")
+        }
+
+        return warnings
+    }
+
+    /// Describes the options that 4.0 stops honouring for the kind of project scanned.
+    static func deprecationWarnings(of configuration: Configuration, projectKind: ProjectKind) -> [String] {
+        guard case .xcode = projectKind, configuration.$disablePlatformConditionalRetention.isGiven else { return [] }
+
+        return ["'disable_platform_conditional_retention' ('--disable-platform-conditional-retention') has no effect on Xcode projects from outskirts 4.0, which scans each platform instead; it stays for Swift packages."]
+    }
+
     /// Checks the baseline and the output destinations, and returns the decoded baseline for filtering.
     static func validatePaths(of configuration: Configuration) throws -> Baseline? {
         try validateBaselineOptions(of: configuration)

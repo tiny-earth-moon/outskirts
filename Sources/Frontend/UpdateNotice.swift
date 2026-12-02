@@ -3,8 +3,9 @@ import Foundation
 enum UpdateNotice {
     static let repository = "tiny-earth-moon/outskirts"
 
-    static var latestReleaseURL: URL {
-        URL(string: "https://api.github.com/repos/\(repository)/releases/latest")!
+    /// The release list, not `/releases/latest`: once a new major ships, a user stays offered the newest release of their own major.
+    static var releasesURL: URL {
+        URL(string: "https://api.github.com/repos/\(repository)/releases?per_page=100")!
     }
 
     static func releaseNotesURL(tag: String) -> String {
