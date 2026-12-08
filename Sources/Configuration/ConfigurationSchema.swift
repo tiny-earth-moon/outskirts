@@ -76,7 +76,7 @@ public extension Configuration {
         }
     }
 
-    private static let reportExcludeEntrySchema: JSONValue = .object([
+    internal static let reportExcludeEntrySchema: JSONValue = .object([
         ("oneOf", .array([
             .object([
                 ("type", .string("string")),

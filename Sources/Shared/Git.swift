@@ -48,6 +48,40 @@ public enum Git {
         return string
     }
 
+    /// The object id of the commit the revision names (`git rev-parse --verify <revision>^{commit}`), `--quiet`
+    /// leaving standard error empty when it names none. Throws when it names no commit, or starts with `-`, which git
+    /// would read as an option.
+    public static func verifyCommit(_ revision: String, quiet: Bool = false, in directory: FilePath) throws -> String {
+        guard !revision.hasPrefix("-") else {
+            throw GitError.failed(command: "rev-parse", status: 0, message: "a revision cannot start with '-'")
+        }
+
+        let quietOption = quiet ? ["--quiet"] : []
+        return try run(["rev-parse", "--verify"] + quietOption + ["\(revision)^{commit}"], in: directory)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// The arguments of `git ls-files` that list the untracked files git does not ignore, separated by NUL, relative
+    /// to the directory git runs in.
+    public static let untrackedFilesArguments = ["ls-files", "--others", "--exclude-standard", "-z"]
+
+    /// The untracked files git does not ignore, relative to the directory.
+    public static func untrackedFiles(in directory: FilePath) throws -> [Substring] {
+        try run(untrackedFilesArguments, in: directory).split(separator: "\0")
+    }
+
+    /// The entries of `git ls-files -v -z`, followed by the options, each a tag, a space and a path, left unparsed so
+    /// that each caller decides what a malformed entry means.
+    public static func taggedIndexEntries(in directory: FilePath, options: [String] = []) throws -> [Substring] {
+        try run(["ls-files", "-v", "-z"] + options, in: directory).split(separator: "\0")
+    }
+
+    /// Whether the tag of a `git ls-files -v` entry marks a file whose working tree copy git does not look at: `S` for
+    /// skip-worktree, a lowercase letter for assume-unchanged.
+    public static func isHiddenFromWorkingTree(tag: Character) -> Bool {
+        tag == "S" || tag.isLowercase
+    }
+
     /// The tracked files that differ between the commit and the working tree, without renames, as their status letter
     /// and their path from the top level `root`, optionally limited by a `--diff-filter`.
     ///

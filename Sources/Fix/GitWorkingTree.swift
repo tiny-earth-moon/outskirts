@@ -41,13 +41,12 @@ public enum GitWorkingTree {
         // each path: `S` for skip-worktree, a lowercase tag for assume-unchanged. git status hides the changes of
         // these files, so they count as uncommitted whatever their contents.
         var hidden: [String] = []
-        let tracked = try Git.run(["ls-files", "-v", "-z", "--full-name"], in: FilePath(root))
-            .split(separator: "\0")
+        let tracked = try Git.taggedIndexEntries(in: FilePath(root), options: ["--full-name"])
             .compactMap { entry -> String? in
                 guard entry.count > 2, let tag = entry.first else { return nil }
 
                 let path = root + "/" + entry.dropFirst(2)
-                if tag == "S" || tag.isLowercase {
+                if Git.isHiddenFromWorkingTree(tag: tag) {
                     hidden.append(path)
                 }
                 return path

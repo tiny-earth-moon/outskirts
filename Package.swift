@@ -68,8 +68,6 @@ var targets: [PackageDescription.Target] = [
             .target(name: "Shared"),
             .product(name: "Yams", package: "Yams"),
             .product(name: "SystemPackage", package: "swift-system"),
-            .product(name: "SwiftSyntax", package: "swift-syntax"),
-            .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "FilenameMatcher", package: "swift-filename-matcher"),
         ],
         swiftSettings: swift6
@@ -103,6 +101,8 @@ var targets: [PackageDescription.Target] = [
             .target(name: "SourceGraph"),
             .target(name: "Shared"),
             .product(name: "SystemPackage", package: "swift-system"),
+            .product(name: "SwiftSyntax", package: "swift-syntax"),
+            .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "FilenameMatcher", package: "swift-filename-matcher"),
         ],
         swiftSettings: swift6
@@ -130,6 +130,7 @@ var targets: [PackageDescription.Target] = [
     .target(
         name: "SyntaxAnalysis",
         dependencies: [
+            .target(name: "Extensions"),
             .target(name: "SourceGraph"),
             .target(name: "Shared"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
@@ -165,6 +166,11 @@ var targets: [PackageDescription.Target] = [
             .target(name: "PeripheryKit"),
             .target(name: "ProjectDrivers"),
             .target(name: "Configuration"),
+            .target(name: "Indexer"),
+            .target(name: "Logger"),
+            .target(name: "Shared"),
+            .target(name: "SourceGraph"),
+            .product(name: "SystemPackage", package: "swift-system"),
         ],
         path: "Tests/Shared"
     ),
@@ -172,8 +178,22 @@ var targets: [PackageDescription.Target] = [
         name: "OutskirtsTests",
         dependencies: [
             .target(name: "TestShared"),
+            .product(name: "Yams", package: "Yams"),
             .target(name: "PeripheryKit"),
             .target(name: "Fix"),
+            .target(name: "Configuration"),
+            .target(name: "Extensions"),
+            .target(name: "Indexer"),
+            .target(name: "Logger"),
+            .target(name: "ProjectDrivers"),
+            .target(name: "Shared"),
+            .target(name: "SourceGraph"),
+            .target(name: "SyntaxAnalysis"),
+            .product(name: "IndexStore", package: "swift-index-store", condition: .when(platforms: [.macOS])),
+            .product(name: "SwiftSyntax", package: "swift-syntax"),
+            .product(name: "SwiftParser", package: "swift-syntax"),
+            .product(name: "FilenameMatcher", package: "swift-filename-matcher"),
+            .product(name: "SystemPackage", package: "swift-system"),
         ]
     ),
     .testTarget(
@@ -186,6 +206,7 @@ var targets: [PackageDescription.Target] = [
             .target(name: "Shared"),
             .target(name: "Logger"),
             .target(name: "Extensions"),
+            .target(name: "ProjectDrivers"),
             .product(name: "ArgumentParser", package: "swift-argument-parser"),
             .product(name: "SystemPackage", package: "swift-system"),
         ]
@@ -195,6 +216,13 @@ var targets: [PackageDescription.Target] = [
         dependencies: [
             .target(name: "TestShared"),
             .target(name: "PeripheryKit"),
+            .target(name: "Configuration"),
+            .target(name: "Indexer"),
+            .target(name: "ProjectDrivers"),
+            .target(name: "Shared"),
+            .target(name: "SourceGraph"),
+            .product(name: "IndexStore", package: "swift-index-store"),
+            .product(name: "SystemPackage", package: "swift-system"),
         ],
         exclude: ["SPMHyphenatedProject", "SPMProject", "SPMProjectMacOS"]
     ),
@@ -204,6 +232,7 @@ var targets: [PackageDescription.Target] = [
             .target(name: "TestShared"),
             .target(name: "PeripheryKit"),
             .target(name: "Configuration"),
+            .product(name: "SystemPackage", package: "swift-system"),
         ],
         exclude: ["AccessibilityProject"]
     ),
@@ -229,6 +258,13 @@ var targets: [PackageDescription.Target] = [
                 .target(name: "ProjectDrivers"),
                 .target(name: "TestShared"),
                 .target(name: "PeripheryKit"),
+                .target(name: "XcodeSupport"),
+                .target(name: "Configuration"),
+                .target(name: "Extensions"),
+                .target(name: "Indexer"),
+                .target(name: "Logger"),
+                .target(name: "Shared"),
+                .product(name: "SystemPackage", package: "swift-system"),
             ],
             exclude: ["UIKitProject", "SwiftUIProject", "SyncedGroupProject"]
         ),

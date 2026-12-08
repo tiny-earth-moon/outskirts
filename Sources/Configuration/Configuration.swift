@@ -3,7 +3,6 @@ import FilenameMatcher
 import Foundation
 import Shared
 import SystemPackage
-import Yams
 
 public final class Configuration {
     public static let defaultConfigurationFile = FilePath(".outskirts.yml")
@@ -278,85 +277,12 @@ public final class Configuration {
     public var explain: [String] = []
     /// Prints the build commands instead of scanning (`--print-commands`, command line only).
     public var printCommands = false
+    /// The configuration file the last load read when it is of the format 1 (no `version`, an empty file included),
+    /// nil when it read none or a file of the format 2.
+    public internal(set) var loadedFormat1File: FilePath?
 
     public var hasNonDefaultValues: Bool {
         settings.contains(where: \.hasNonDefaultValue)
-    }
-
-    public func asYaml() throws -> String {
-        var config: [String: Any?] = [:]
-
-        for setting in settings where setting.hasNonDefaultValue {
-            config[setting.key] = setting.wrappedValue
-        }
-
-        return try Yams.dump(object: config)
-    }
-
-    static let maximumConfigurationFileSize = 1024 * 1024
-    /// Bounds the values an aliased YAML document expands to, which the file size limit does not.
-    static let maximumConfigurationValueCount = 100_000
-
-    public func save(to path: FilePath = defaultConfigurationFile) throws {
-        let data = try Data((Self.schemaComment + "\n" + asYaml()).utf8)
-        try data.write(to: URL(fileURLWithPath: path.string))
-    }
-
-    /// Loads the configuration file. A value that is not valid for its setting, and a key that is not a setting, are
-    /// reported to `warn` and ignored, an unreadable file or a document that is not a mapping is an error.
-    public func load(from path: FilePath?, warn: (String) -> Void) throws {
-        guard let path = try configurationPath(withUserProvided: path) else { return }
-
-        let data = try Data(contentsOf: path.url)
-        guard data.count <= Self.maximumConfigurationFileSize else {
-            throw PeripheryError.usageError("\(path.string): the configuration file is \(data.count) bytes, larger than the \(Self.maximumConfigurationFileSize) bytes limit")
-        }
-        guard let encodedYAML = String(data: data, encoding: .utf8) else {
-            throw PeripheryError.usageError("\(path.string): the configuration file is not valid UTF-8")
-        }
-
-        // An empty document is an empty configuration.
-        guard let root = try Yams.compose(yaml: encodedYAML) else { return }
-        guard !Self.exceedsMaximumValueCount(root) else {
-            throw PeripheryError.usageError("\(path.string): the configuration holds more than \(Self.maximumConfigurationValueCount) values once its YAML aliases are expanded")
-        }
-
-        let document = root.any
-        guard let yaml = document as? [AnyHashable: Any] else {
-            throw PeripheryError.usageError("\(path.string): the configuration must be a mapping of keys to values, got \(SettingValueError.describe(document))")
-        }
-
-        let entries = yaml.map { (key: "\($0.key.base)", value: $0.value, isString: $0.key.base is String) }.sorted { $0.key < $1.key }
-
-        if let key = entries.map(\.key).first(where: Self.isRemovedBazelKey) {
-            throw PeripheryError.removedBazelOption("'\(key)' in \(path.string)")
-        }
-
-        // The modules `retain_public` lists, which `retain_public_modules`, read after it, must not replace.
-        var modulesListedByRetainPublic: [String]?
-
-        for (key, value, isString) in entries {
-            if isString, key == $retainPublic.key, value is [Any] {
-                if let message = $retainPublicModules.assign(value, reportedKey: key) {
-                    warn("\(path.string): \(message)")
-                } else {
-                    modulesListedByRetainPublic = retainPublicModules
-                }
-            } else if isString, let setting = settings.first(where: { key == $0.key }) {
-                if let message = setting.assign(value) {
-                    warn("\(path.string): \(message)")
-                }
-
-                if key == $retainPublicModules.key, let listed = modulesListedByRetainPublic {
-                    retainPublicModules = listed + retainPublicModules.filter { !listed.contains($0) }
-                    warn("\(path.string): '\($retainPublic.key)' and '\(key)' both list modules, both lists are used; write them under '\(key)' only")
-                }
-            } else if isString, let suggestion = closestSettingKey(to: key) {
-                warn("\(path.string): invalid key '\(key)' (did you mean '\(suggestion)'?)")
-            } else {
-                warn("\(path.string): invalid key '\(key)'")
-            }
-        }
     }
 
     // MARK: - Helpers
@@ -385,14 +311,6 @@ public final class Configuration {
     /// Whether the public declarations of a file compiled into the given modules are retained.
     public func retainsPublicDeclarations(inModules modules: Set<String>) -> Bool {
         retainPublic || retainPublicModules.contains(where: modules.contains)
-    }
-
-    /// - Parameter debug: Receives the reason file patterns fall back to the platform's case sensitivity.
-    public func buildFilenameMatchers(debug: (String) -> Void = { _ in }) {
-        indexExcludeMatchers = buildFilenameMatchers(with: indexExclude, debug: debug)
-        retainFilesMatchers = buildFilenameMatchers(with: retainFiles, debug: debug)
-        reportIncludeMatchers = buildFilenameMatchers(with: reportInclude, debug: debug)
-        localizedStringCatalogExcludeMatchers = buildFilenameMatchers(with: localizedStringCatalogExclude, debug: debug)
     }
 
     public var indexExcludeMatchers: [FilenameMatcher] = []
@@ -425,145 +343,7 @@ public final class Configuration {
         return name.hasPrefix(Self.generatedStringSymbolsFileNamePrefix)
     }
 
-    /// Whether the file is excluded from indexing by `index_exclude`. Generated asset and String Catalog symbols files
-    /// are an exception when their analysis is enabled, as they live in excluded build directories.
-    public func isIndexExcluded(_ path: FilePath) -> Bool {
-        isIndexExcluded(path, buildDirectories: [])
-    }
-
-    /// Whether the file is excluded from indexing by `index_exclude` or lies in one of `buildDirectories`, which a build
-    /// writes to wherever they are, such as the scratch path of a Swift package: neither the dependencies checked out
-    /// there nor the sources generated there belong to the project. Generated symbols files are the same exception.
-    public func isIndexExcluded(_ path: FilePath, buildDirectories: Set<FilePath>) -> Bool {
-        guard !isAnalyzedGeneratedAssetSymbolsFile(path), !isAnalyzedGeneratedStringSymbolsFile(path) else { return false }
-
-        let normalizedPath = path.lexicallyNormalized()
-        return buildDirectories.contains { normalizedPath.starts(with: $0) } || indexExcludeMatchers.anyMatch(filename: path.string)
-    }
-
-    public func buildFilenameMatchers(with patterns: [String], debug: (String) -> Void = { _ in }) -> [FilenameMatcher] {
-        let pwd = FilePath.current.string
-        let caseSensitive: Bool
-        do {
-            caseSensitive = try Self.volumeIsCaseSensitive(at: pwd)
-        } catch {
-            caseSensitive = Self.platformDefaultCaseSensitivity
-            debug("Cannot read the case sensitivity of the volume at \(pwd) (\(error)); file patterns match \(caseSensitive ? "case-sensitively" : "case-insensitively").")
-        }
-        return patterns.map { FilenameMatcher(relativePattern: $0, to: pwd, caseSensitive: caseSensitive) }
-    }
-
-    /// Whether the volume holding `path` distinguishes names by case.
-    /// - Throws: When the volume does not report its case sensitivity.
-    public static func volumeIsCaseSensitive(at path: String) throws -> Bool {
-        #if canImport(Darwin)
-            let values = try URL(fileURLWithPath: path).resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey])
-            guard let value = values.volumeSupportsCaseSensitiveNames else {
-                throw VolumeCaseSensitivityUnavailable(path: path)
-            }
-
-            return value
-        #else
-            // Foundation on Linux does not report this resource value; Linux file systems are case-sensitive.
-            return true
-        #endif
-    }
-
-    public struct VolumeCaseSensitivityUnavailable: Error, CustomStringConvertible {
-        public let path: String
-        public var description: String {
-            "the volume at \(path) does not report whether names are case-sensitive"
-        }
-    }
-
-    /// Used when the volume cannot be queried: case-insensitive on Apple platforms, case-sensitive elsewhere.
-    public static var platformDefaultCaseSensitivity: Bool {
-        #if canImport(Darwin)
-            false
-        #else
-            true
-        #endif
-    }
-
-    /// The configuration file to read: the given one, which must exist, or else the first existing default file.
-    public func configurationPath(withUserProvided path: FilePath?) throws -> FilePath? {
-        if let path {
-            if !path.exists {
-                throw PeripheryError.pathDoesNotExist(path: path.lexicallyNormalized().string)
-            }
-
-            return path
-        }
-
-        return Self.configurationFileNames.map { FilePath($0) }.first { $0.exists }
-    }
-
     // MARK: - Private
-
-    /// The setting key that a misspelt key most likely stands for, if any is close enough.
-    private func closestSettingKey(to key: String) -> String? {
-        let normalized = key.lowercased().replacingOccurrences(of: "-", with: "_")
-        let candidates = settings.map(\.key).sorted()
-
-        if let exact = candidates.first(where: { $0 == normalized }) {
-            return exact
-        }
-
-        let maxDistance = min(3, max(1, key.count / 4))
-        let ranked = candidates.map { (key: $0, distance: Self.editDistance(normalized, $0)) }
-
-        return ranked.filter { $0.distance <= maxDistance }.min { $0.distance < $1.distance }?.key
-    }
-
-    /// The Levenshtein distance between two strings.
-    public static func editDistance(_ lhs: String, _ rhs: String) -> Int {
-        let lhs = Array(lhs)
-        let rhs = Array(rhs)
-        var previous = Array(0 ... rhs.count)
-
-        for (i, l) in lhs.enumerated() {
-            var current = [i + 1]
-
-            for (j, r) in rhs.enumerated() {
-                current.append(min(previous[j + 1] + 1, current[j] + 1, previous[j] + (l == r ? 0 : 1)))
-            }
-
-            previous = current
-        }
-
-        return previous[rhs.count]
-    }
-
-    /// Whether the document holds more values than the limit once its aliases are expanded. It counts the values
-    /// without constructing them, and stops past the limit, so nested aliases cannot exhaust the memory.
-    private static func exceedsMaximumValueCount(_ root: Node) -> Bool {
-        var count = 0
-        var pending = [root]
-
-        while let node = pending.popLast() {
-            count += 1
-            guard count <= maximumConfigurationValueCount else { return true }
-
-            switch node {
-            case .scalar, .alias:
-                break
-            case let .mapping(mapping):
-                for (key, value) in mapping {
-                    pending.append(key)
-                    pending.append(value)
-                }
-            case let .sequence(sequence):
-                pending.append(contentsOf: sequence)
-            }
-        }
-
-        return false
-    }
-
-    /// Keys of the Bazel mode, removed in 3.13.0, which are rejected instead of being reported as invalid keys.
-    private static func isRemovedBazelKey(_ key: String) -> Bool {
-        key == "bazel" || key.hasPrefix("bazel_")
-    }
 
     lazy var settings: [any AbstractSetting] = [
         $project, $schemes, $excludeTargets, $excludeTests, $indexExclude, $reportExclude, $reportInclude, $outputFormat,
@@ -579,43 +359,4 @@ public final class Configuration {
         $retainSynthesizedUses, $retainAttributes, $detectUnusedAssetCatalogColors, $detectUnusedAssetCatalogImages,
         $detectUnusedMetalFunctions,
     ]
-}
-
-// MARK: - Yaml Encoding
-
-extension OutputFormat: Yams.ScalarRepresentable {
-    public func represented() -> Node.Scalar {
-        rawValue.represented()
-    }
-}
-
-extension FilePath: Yams.ScalarRepresentable {
-    public func represented() -> Node.Scalar {
-        string.represented()
-    }
-}
-
-extension ColorOption: Yams.ScalarRepresentable {
-    public func represented() -> Node.Scalar {
-        rawValue.represented()
-    }
-}
-
-extension ExitCodes: Yams.ScalarRepresentable {
-    public func represented() -> Node.Scalar {
-        rawValue.represented()
-    }
-}
-
-extension BaselineFormat: Yams.ScalarRepresentable {
-    public func represented() -> Node.Scalar {
-        rawValue.represented()
-    }
-}
-
-public extension Configuration {
-    /// Whether the error comes from a configuration file that is not valid YAML.
-    static func isMalformedFileError(_ error: Error) -> Bool {
-        error is YamlError
-    }
 }

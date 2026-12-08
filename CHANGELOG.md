@@ -1,3 +1,20 @@
+## 3.33.0 (2026-12-08)
+
+3.33.0 brings configuration format 2, a preview of the 4.0 configuration: opt-in with `version: 2`, while files without `version` (`.outskirts.yml` and `.periphery.yml`) are read exactly as before. See "Format 2 (4.0 preview)" in the configuration guide, and please report what you find.
+
+##### Enhancements
+
+- Configuration format 2 (4.0 preview), opt-in with `version: 2`: strict validation, where every unknown key (with a suggestion), wrong type or refused value is reported as `file:line:column`, in file order, before any build; status 2 under `--exit-codes v2`, 1 otherwise. A valid format 2 file gives the same configuration as its format 1 equivalent. The schema is published at `https://outskirts.dev/schemas/config-v2.json`; `config schema --version 1|2` prints either one, and `config schema` alone is unchanged.
+- Format 2 files can `extends` one or more files (relative to the extending file, the last one wins, the file itself wins over all; lists are replaced, not merged), resolve their globs and paths from the directory of the file that declares them, and add `overrides` for some modules (`retain.public`) or paths (`retain.all`, or rules turned `off`).
+- `outskirts config migrate` prints your configuration as a format 2 file, comments kept; `--apply` writes it in place, only inside the project root, after checking that it loads to exactly the same settings. A format 2 file is left as is.
+- `outskirts config print [--all] [--format yaml|json]` prints the effective configuration, `extends` and `overrides` resolved, as a format 2 document, from a format 1 or 2 file.
+- A scan with a format 1 file prints one warning on stderr suggesting `outskirts config migrate`; it is silenced by `--quiet`, and the results and stdout are unchanged.
+
+##### Bug Fixes
+
+- With `--detect-unused-metal-functions`, a shader called through a `ShaderLibrary` held by a property, a variable, a parameter or a function result is now kept as used, instead of being reported as unused; only a literal `ShaderLibrary` expression was recognized.
+- When `index_exclude` leaves out some but not all files of a module, an import of that module used only for declarations of the excluded files is no longer reported as unused (#436).
+
 ## 3.32.0 (2026-12-02)
 
 3.32.0 is the notice release for outskirts 4.0: it warns about what 4.0 changes or removes, and nothing changes in your results. See the new "Migrating to 4.0" guide, and please try `--every-variant` on your project and report what you find.

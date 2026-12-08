@@ -69,6 +69,20 @@
             ])
         }
 
+        func testRetainsMetalFunctionCalledThroughShaderLibraryValue() {
+            let results = analyze(detectUnusedMetalFunctions: true, projectRoot: fixtureRoot) {
+                assertReferenced(.metalFunction("fixtureUnusedStitchable"))
+                assertReferenced(.metalFunction("fixtureUnusedVisible"))
+                assertReferenced(.metalFunction("fixtureUnusedFragment"))
+                assertReferenced(.metalFunction("fixtureSpecializedVertex"))
+                assertReferenced(.metalFunction("fixtureDescriptorVisible"))
+                assertNotReferenced(.metalFunction("fixtureUsedKernel"))
+                assertNotReferenced(.metalFunction("fixtureDynamicKernel"))
+            }
+
+            XCTAssertEqual(unusedMetalFunctions(results), ["fixtureDynamicKernel", "fixtureUsedKernel"])
+        }
+
         func testRetainsEveryFunctionForANonLiteralName() {
             let results = analyze(retainPublic: true, detectUnusedMetalFunctions: true, projectRoot: fixtureRoot) {
                 assertReferenced(.metalFunction("fixtureUnusedFragment"))

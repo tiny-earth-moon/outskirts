@@ -16,14 +16,25 @@ final class MetalFunctionNameCollectorTest: XCTestCase {
             .map(\.call)
     }
 
-    private func names(_ source: String) -> [String?] {
+    private func candidates(_ source: String) -> [MetalFunctionNameCollector.Candidate] {
         let syntax = Parser.parse(source: source)
         let file = SourceFile(path: FilePath("/fixture.swift"), modules: ["Fixture"])
         let converter = SourceLocationConverter(fileName: "/fixture.swift", tree: syntax)
         return MetalFunctionNameCollector
             .collect(from: syntax, file: file, locationConverter: converter)
             .candidates
-            .map(\.reference.name)
+    }
+
+    /// The names the syntax alone recognizes.
+    private func names(_ source: String) -> [String?] {
+        candidates(source).filter { $0.propertyLocation == nil }.map(\.reference.name)
+    }
+
+    /// The names that need the index store to confirm them, with the position it must confirm.
+    private func lookups(_ source: String) -> [String] {
+        candidates(source).compactMap { candidate in
+            candidate.propertyLocation.map { "\(candidate.reference.name ?? "nil")@\($0.line):\($0.column)" }
+        }
     }
 
     func testRecognizesTheShaderLibraryLookups() {
@@ -41,6 +52,28 @@ final class MetalFunctionNameCollectorTest: XCTestCase {
         """
 
         XCTAssertEqual(names(source), ["ripple", "wave", "glow", "pixel", "shine", nil, "blur"])
+    }
+
+    func testProposesTheLookupsOnOtherExpressionsForConfirmation() {
+        let source = """
+        func f(library: ShaderLibrary, name: String) {
+            _ = library.wave
+            _ = Holder.library.glow(.float(1))
+            _ = makeLibrary().pixel
+            _ = library[dynamicMember: "shine"]
+            _ = library[dynamicMember: name]
+            _ = ShaderLibrary.default.ripple
+            _ = library.wave(_:)
+            _ = values[0]
+            descriptor.name = "kernel"
+            descriptor.label = name
+        }
+        """
+
+        XCTAssertEqual(names(source), ["ripple"])
+        XCTAssertEqual(lookups(source), [
+            "wave@2:17", "glow@3:24", "library@3:16", "pixel@4:23", "shine@5:16", "nil@6:16", "kernel@10:16",
+        ])
     }
 
     func testRecognizesTheCallsThatCreateALibraryAtRunTime() {

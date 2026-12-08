@@ -156,7 +156,7 @@ extension GenericProjectDriver: ProjectDriver {
             logger: logger,
             configuration: configuration
         )
-        let (sourceFiles, unreadableUnits) = try collector.collect()
+        let (sourceFiles, unreadableUnits, indexExcludedModules) = try collector.collect()
 
         return IndexPlan(
             sourceFiles: sourceFiles,
@@ -166,6 +166,7 @@ extension GenericProjectDriver: ProjectDriver {
             xcMappingModelPaths: xcMappingModelsPaths,
             xcStringsPaths: xcStringsPaths,
             unreadableUnits: unreadableUnits,
+            indexExcludedModules: indexExcludedModules,
             indexStorePaths: indexStorePaths
         )
     }

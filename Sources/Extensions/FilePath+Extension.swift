@@ -35,8 +35,8 @@ public extension FilePath {
     func chdir(closure: () throws -> Void) rethrows {
         let previous = Self.current
         _ = fileManager.changeCurrentDirectoryPath(string)
+        defer { _ = fileManager.changeCurrentDirectoryPath(previous.string) }
         try closure()
-        _ = fileManager.changeCurrentDirectoryPath(previous.string)
     }
 
     @inlinable

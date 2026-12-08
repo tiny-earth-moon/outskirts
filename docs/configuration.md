@@ -106,6 +106,104 @@ With `--check-project`, it also checks the project the file names, without build
 outskirts config check --check-project --exit-codes v2
 ```
 
+## Format 2 (4.0 preview)
+
+A file with `version: 2` groups the options by section: `project`, `build`, `exclude`, `rules`, `retain`, `analysis`, `report`, `baseline` and `variants`. It is an opt-in preview of the format planned for 4.0, and it may still change. A file without `version` (`.periphery.yml` included) keeps the format above, which stays supported.
+
+```yaml
+# yaml-language-server: $schema=https://outskirts.dev/schemas/config-v2.json
+version: 2
+project:
+  path: App.xcodeproj
+  schemes: [App]
+exclude:
+  tests: true
+rules:
+  unused-import: "off"
+  redundant-open: "on"
+retain:
+  public: true
+  objc: [annotated]
+report:
+  format: github-actions
+  exit_codes: v2
+```
+
+`outskirts list-rules` gives the rule ids. Lists are written as lists, and a format 2 file is checked strictly: an unknown key, a value of the wrong type and a value that is not one of its choices are errors, all reported before anything is built, each with its line and column (`.outskirts.yml:6:11: 'report.format': expected one of 'xcode', …, got 'xml'`). The scan then stops, with status 2 under `--exit-codes v2` and 1 otherwise; `outskirts config check` reports the same errors with the statuses above. `outskirts config schema --version 2` prints the JSON Schema of the format 2, `--version 1` the schema of the format above.
+
+### Migrating a file to the format 2
+
+```bash
+outskirts config migrate
+outskirts config migrate --apply
+outskirts config migrate --config <file> --project-root <dir>
+```
+
+`outskirts config migrate` prints the configuration file rewritten in the format 2 and leaves the file as it is; `--apply` writes the result over the file instead, atomically, and only for a file inside the project root (a file outside it, also through a symbolic link, is refused: print it and write the output yourself). Each key is written at its place in its section, in a stable order, so migrating the same file twice gives the same bytes. Comments are kept: those above a key and at the end of its line move with it, a comment inside a list moves above the key, the header stays at the top, and the schema comment points to the format 2 schema. `exclude.index` holds only the globs the file gives: the format 2 adds the default globs as the format 1 does. A file that is not in the project root has its relative paths and globs rewritten from its own directory (see [Relative paths](#relative-paths)).
+
+Before printing or writing anything, the command loads the result and checks that it gives the same settings as the original file; a difference is an error and nothing is written. A file that already declares `version: 2` is left unchanged, with a message. A file with a warning (`outskirts config check` lists them) and a key the format 2 does not take (`external_encodable_protocols`, use `external_codable_protocols`) are errors: fix them first.
+
+A scan that reads a file of the format 1 (no `version` key, `.periphery.yml` included) prints once on stderr `warning: Configuration file '.outskirts.yml' uses format 1; 'outskirts config migrate' writes format 2.`. The file still works as before; the warning is not printed with `--quiet`, nor without a configuration file or with a format 2 file, and stdout and the exit status are unchanged.
+
+### Extending a shared file
+
+`extends` names one file or a list of files of the format 2, relative to the file that declares them, whose values the file starts from:
+
+```yaml
+version: 2
+extends: [../shared/outskirts-base.yml, ../shared/library.yml]
+report:
+  format: xcode
+```
+
+The extended files are read first, depth first and in the order of the list, so a later file wins over an earlier one and the file itself over all of them. A file replaces the values it sets and keeps the others: setting `report.format` keeps the `report.strict` of an extended file, and a list such as `exclude.targets` replaces the whole list. An extended file that is missing or does not declare `version: 2`, and a cycle (`a.yml -> b.yml -> a.yml`), are errors reported at the `extends` entry; an error inside an extended file names that file and its line.
+
+### Relative paths
+
+In a format 2 file, relative paths and globs start from the directory of the file that declares them, also when another file extends it: the globs of `exclude.index`, `exclude.report`, `exclude.localized_string_catalogs`, `report.include`, `retain.files` and `overrides.paths`, and the paths of `project.path`, `project.package_manifest`, `project.generic_config`, `build.index_store_paths`, `build.derived_data_paths`, `report.relative_to`, `report.write`, `baseline.path` and `baseline.write`. A glob that starts with `*` or `/` matches as written. For a file in the directory the scan runs from, nothing changes; the format 1 keeps resolving from the current directory.
+
+### Overrides
+
+`overrides` applies settings to some modules or files only, each entry naming them with `modules` (module names) or `paths` (globs):
+
+```yaml
+version: 2
+overrides:
+  - modules: [MyFramework]
+    retain:
+      public: true
+  - paths: [Sources/Generated/**]
+    retain:
+      all: true
+  - paths: [Sources/Legacy/**]
+    rules:
+      missing-final: "off"
+      unused-parameter: "off"
+```
+
+An entry can retain the public declarations of `modules` (`retain.public: true`, as `retain.public_modules`), retain every declaration of the files of `paths` (`retain.all: true`, as `retain.files`), and turn off for the files of `paths` the rules `empty-extension`, `missing-final`, `redundant-access-level`, `redundant-open`, `redundant-public`, `superfluous-ignore`, `unassigned-optional`, `unused-import` and `unused-parameter`, whose results are then left out as with `exclude.report`. Anything else is an error rather than ignored: an entry without `modules` or `paths`, `false` or `on` values (an override only adds retention or turns rules off), another rule, a module glob, and a setting given the other kind of match. The entries of the extended files come first, and they are kept when a file sets `retain.public_modules`, `retain.files` or `exclude.report` itself.
+
+### Printing the configuration in effect
+
+```bash
+outskirts config print
+outskirts config print --all
+outskirts config print --format json
+```
+
+`outskirts config print` prints the configuration in effect as a format 2 document, whatever the format of the file (a format 1 file is shown in the format 2): the files the file extends are applied, and the `overrides` are added to the lists they extend (`retain.public_modules`, `retain.files`, `exclude.report`), so neither `extends` nor `overrides` appears. Relative paths and globs are relative to the project root; those of a file in another directory are shown absolute, as they were resolved. By default only the settings the file gives, or that differ from their default, are printed; `--all` prints every setting, the rules that are always checked included, but for the settings that have no value (`build.index_built_from`, for instance). `exclude.index` lists the globs added to the built-in ones, as the format 2 reads it. Without a configuration file, the configuration in effect is the defaults. `--project-root` and `--config` select the file as for `outskirts config check`. A file of the format 1 with a warning is printed with the warning on stderr; a key the format 2 does not take (`external_encodable_protocols`) is left out, with a warning.
+
+`--format json` prints the same document as JSON, for a script or an editor: one object whose keys are the format 2 names, `version` (always `2`) and the sections (`project`, `build`, `exclude`, `rules`, `retain`, `analysis`, `report`, `baseline`, `variants`), each an object of its keys, with the values of the format 2 (`true`/`false`, numbers, strings, lists, `"on"`/`"off"` for the rules, `retain.objc` being `"off"` or a list). Keys are sorted at every level, a section without a printed key is left out, and the same configuration always gives the same bytes. The JSON is also a valid format 2 file: loaded back, it gives the same configuration.
+
+```json
+{
+  "report" : {
+    "strict" : true
+  },
+  "version" : 2
+}
+```
+
 ## Paths
 
 Relative paths of the file and of the command line are resolved from `--project-root`, not from the directory the command was typed in: `--config`, `--baseline`, `--write-baseline`, `--write-results`, `--index-store-path`, `--json-package-manifest-path`, `--generic-project-config` and `--relative-to`. Globs (`index_exclude`, `report_exclude`, `report_include`, `retain_files`) are relative to the project directory or absolute, see [Excluding files](excluding-files.md).

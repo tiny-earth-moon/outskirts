@@ -45,6 +45,24 @@ final class ExitCodesEndToEndTest: XCTestCase {
         try assertStatuses(["scan", "--write-results", "missing/results.txt"], v1: 1, v2: 2, message: "does not exist")
     }
 
+    func testFormat2FileWithProblemsExitsWithTwoBeforeBuilding() throws {
+        try write("Package.swift", "this manifest does not compile\n")
+        try write(".outskirts.yml", "version: 2\nproject:\n  schemse: [App]\nreport:\n  format: xml\n  strict: maybe\n")
+
+        try assertStatuses(["scan"], v1: 1, v2: 2, message: ".outskirts.yml:3:3: unknown key 'project.schemse'")
+        let errors = try run(["scan"]).stderr
+        XCTAssertTrue(errors.contains(".outskirts.yml:5:11: 'report.format'"), errors)
+        XCTAssertTrue(errors.contains(".outskirts.yml:6:11: 'report.strict': expected a boolean, got 'maybe'"), errors)
+        XCTAssertFalse(errors.contains("Package.swift"), errors)
+    }
+
+    func testFormat2ExitCodesKeyAppliesToItsOwnFileProblems() throws {
+        try write(".outskirts.yml", "version: 2\nreport:\n  exit_codes: v2\n  strict: maybe\n")
+
+        XCTAssertEqual(try run(["scan"]).status, 2)
+        XCTAssertEqual(try run(["scan", "--exit-codes", "v1"]).status, 1)
+    }
+
     func testExitCodesKeyBehavesLikeTheOptionWhichOverridesIt() throws {
         try write(".outskirts.yml", "exit_codes: v2\nskip_stdout_results: true\n")
 

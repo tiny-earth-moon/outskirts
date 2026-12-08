@@ -1,4 +1,5 @@
 import Configuration
+import Extensions
 import FilenameMatcher
 import Foundation
 import Shared
@@ -129,6 +130,6 @@ public struct ReportExcludeRule {
 
         guard !head.isEmpty, head.allSatisfy(\.isLetter) else { return false }
 
-        return ResultKind.annotationNames.contains { Configuration.editDistance(head.lowercased(), $0.lowercased()) <= 2 }
+        return ResultKind.annotationNames.contains { head.lowercased().editDistance(to: $0.lowercased()) <= 2 }
     }
 }

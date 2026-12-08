@@ -101,12 +101,7 @@ struct GitIndexFreshness: Sendable {
         let root = FilePath(topLevel)
         let commit: String
         do {
-            guard !revision.hasPrefix("-") else {
-                throw GitError.failed(command: "rev-parse", status: 0, message: "a revision cannot start with '-'")
-            }
-
-            commit = try Git.run(["rev-parse", "--verify", "\(revision)^{commit}"], in: root)
-                .trimmingCharacters(in: .whitespacesAndNewlines)
+            commit = try Git.verifyCommit(revision, in: root)
         } catch let GitError.failed(_, _, message) {
             throw PeripheryError.indexBuiltFromUnknownRevision(revision: revision, repository: topLevel, message: message)
         }
@@ -115,8 +110,7 @@ struct GitIndexFreshness: Sendable {
         var (changed, added) = try changesSince(commit, in: root)
 
         // git does not track a file through a linked directory, so the paths it lists are real paths.
-        let untracked = try Git.run(["ls-files", "--others", "--exclude-standard", "-z"], in: root)
-            .split(separator: "\0")
+        let untracked = try Git.untrackedFiles(in: root)
             .map { root.appending(String($0)) }
         changed.formUnion(untracked)
         added.formUnion(untracked)
@@ -124,12 +118,12 @@ struct GitIndexFreshness: Sendable {
         // `ls-files -v` tags a file marked assume-unchanged with a lowercase letter, and one marked skip-worktree with
         // `S`: git does not look at its working tree copy, so that only its date can tell whether it changed.
         var tracked: Set<FilePath> = []
-        for entry in try Git.run(["ls-files", "-v", "-z"], in: root).split(separator: "\0") {
+        for entry in try Git.taggedIndexEntries(in: root) {
             guard let tag = entry.first, entry.dropFirst().first == " " else {
                 throw GitError.failed(command: "ls-files -v", status: 0, message: "unexpected entry '\(entry)'")
             }
 
-            if !tag.isLowercase, tag != "S" {
+            if !Git.isHiddenFromWorkingTree(tag: tag) {
                 tracked.insert(root.appending(String(entry.dropFirst(2))))
             }
         }

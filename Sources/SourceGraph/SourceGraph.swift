@@ -51,44 +51,12 @@ public final class SourceGraph {
     public private(set) var platformConditionalNamesByFile: [SourceFile: Set<String>] = [:]
     /// With `report_test_only`, the names written in any `#if` clause of a file outside the test targets.
     public internal(set) var conditionalCompilationNames: Set<String> = []
-    public internal(set) var usedLocalizedStringKeys: Set<String> = []
-    /// Literals passed as `Dictionary` keys or `Set` elements, keys only when `declaresHashableLocalizedType`.
-    public internal(set) var hashableKeyedLocalizedStringKeys: Set<String> = []
-    public private(set) var declaresHashableLocalizedType = false
-    /// Literal prefixes of keys built at runtime and looked up in the calling module's bundle, by module.
-    public internal(set) var runtimeLocalizedStringKeyPrefixesByModule: [String: Set<String>] = [:]
-    /// Literal prefixes of keys built at runtime and looked up in an unknown bundle.
-    public internal(set) var runtimeLocalizedStringKeyPrefixes: Set<String> = []
-    /// Call sites of keys built at runtime without a literal prefix, whose catalogue keys cannot be determined.
-    public private(set) var unprefixedRuntimeLocalizedStringKeyLocations: Set<Location> = []
-    /// String literals without interpolation of the Swift sources, by file: the candidate keys of the lookups of
-    /// keys built at runtime without a literal prefix in the same file.
-    public private(set) var localizedStringKeyCandidateLiteralsByFile: [SourceFile: Set<String>] = [:]
-    /// The part of the String Catalog key facts above that files outside the test targets give, read with
-    /// `report_test_only`.
-    public internal(set) var localizedStringKeyUsesOutsideTestFiles = LocalizedStringKeyUses()
+    var localizedStringFacts = LocalizedStringFacts()
     public private(set) var synthesizedUses: Set<SynthesizedUse> = []
     /// Locations of the property components of key paths that are not the argument of a `keyPath:` subscript.
     public private(set) var keyPathComponentLocations: Set<Location> = []
-    public private(set) var unusedAssetCatalogSymbols: [Declaration: AssetCatalogSymbol] = [:]
-    /// Strings that may name an asset catalog resource, from string literals, Interface Builder files and
-    /// build settings. With `report_test_only`, the string literals of test files are in
-    /// `assetCatalogNameReferencesInTestFiles` instead.
-    public private(set) var assetCatalogNameReferences: Set<String> = []
-    /// With `report_test_only`, the string literals of test files that may name an asset catalog resource.
-    public internal(set) var assetCatalogNameReferencesInTestFiles: Set<String> = []
-    /// Swift expressions that name a Metal function.
-    public private(set) var metalFunctionNameReferences: Set<MetalFunctionNameReference> = []
-    /// Swift calls that create a Metal library at run time (from source, a file, data or a binary archive).
-    public private(set) var metalRuntimeLibrarySites: Set<MetalRuntimeLibrarySite> = []
-    /// Every Metal function name of the `.metal` files, including those of conditionally compiled blocks, which
-    /// are never reported.
-    public private(set) var declaredMetalFunctionNames: Set<String> = []
-    /// Whether the declared Metal function names are complete, so that a literal naming none of them can be
-    /// reported: false when no `.metal` file was read, or when a macro may declare functions.
-    public private(set) var declaredMetalFunctionNamesAreComplete = false
-    /// Swift literals naming a Metal function that no `.metal` file declares.
-    public private(set) var missingMetalFunctions: Set<Declaration> = []
+    var assetCatalogFacts = AssetCatalogFacts()
+    var metalFacts = MetalFacts()
 
     /// Whether the graph records why declarations are retained or used, and why references are discarded, for
     /// `--explain`. Nothing is recorded otherwise, so a normal scan pays nothing.
@@ -100,6 +68,7 @@ public final class SourceGraph {
     public private(set) var unindexedSourceFilesByModule: [String: [FilePath]] = [:]
 
     private var indexedModules: Set<String> = []
+    private var indexExcludedModules: Set<String> = []
     private var indexedSystemModules: Set<String> = []
     private var systemModulesByUsr: [String: Set<String>] = [:]
     private var unindexedExportedModules: Set<String> = []
@@ -125,7 +94,7 @@ public final class SourceGraph {
         rootDeclarations = allDeclarations.filter { $0.parent == nil }
         rootReferences = allReferences.filter { $0.parent == nil }
         unindexedExportedModules = Set(moduleToExportingModules.keys)
-            .subtracting(indexedModules)
+            .subtracting(indexedModules.subtracting(indexExcludedModules))
             .subtracting(indexedSystemModules)
     }
 
@@ -187,10 +156,6 @@ public final class SourceGraph {
 
     func markRedundantAccessLevel(_ declaration: Declaration, accessibility: Accessibility, context: Accessibility?) {
         redundantAccessLevel[declaration] = RedundantAccessLevel(accessibility: accessibility, context: context)
-    }
-
-    func markUnusedAssetCatalogSymbol(_ declaration: Declaration, symbol: AssetCatalogSymbol) {
-        unusedAssetCatalogSymbols[declaration] = symbol
     }
 
     func markIgnored(_ declaration: Declaration) {
@@ -400,41 +365,12 @@ public final class SourceGraph {
         _ = assetReferences.insert(assetReference)
     }
 
-    public func markHashableLocalizedTypeDeclared() {
-        declaresHashableLocalizedType = true
-    }
-
-    public func addUnprefixedRuntimeLocalizedStringKeyLocations(_ locations: Set<Location>) {
-        unprefixedRuntimeLocalizedStringKeyLocations.formUnion(locations)
-    }
-
-    public func addLocalizedStringKeyCandidateLiterals(_ literals: Set<String>, file: SourceFile) {
-        localizedStringKeyCandidateLiteralsByFile[file, default: []].formUnion(literals)
-    }
-
-    public func addAssetCatalogNameReferences(_ names: Set<String>) {
-        assetCatalogNameReferences.formUnion(names)
-    }
-
-    public func addMetalFunctionNameReferences(_ references: Set<MetalFunctionNameReference>) {
-        metalFunctionNameReferences.formUnion(references)
-    }
-
-    public func addMetalRuntimeLibrarySites(_ sites: Set<MetalRuntimeLibrarySite>) {
-        metalRuntimeLibrarySites.formUnion(sites)
-    }
-
-    public func addDeclaredMetalFunctionNames(_ names: Set<String>, isComplete: Bool) {
-        declaredMetalFunctionNames.formUnion(names)
-        declaredMetalFunctionNamesAreComplete = isComplete
-    }
-
     /// A literal naming a Metal function that no `.metal` file declares, recorded once per location.
     func markMissingMetalFunction(named name: String, at location: Location) {
         let id = SyntheticUsr.missingMetalFunction(name, in: location.file.path, projectRoot: configuration.projectRoot)
         guard let usr = numberedSyntheticUsr(id, at: location) else { return }
 
-        missingMetalFunctions.insert(Declaration(name: name, kind: .metalFunction, usrs: [usr], location: location))
+        metalFacts.missingMetalFunctions.insert(Declaration(name: name, kind: .metalFunction, usrs: [usr], location: location))
     }
 
     public func addSynthesizedUses(_ uses: Set<SynthesizedUse>) {
@@ -495,6 +431,16 @@ public final class SourceGraph {
 
     public func isModuleIndexed(_ module: String) -> Bool {
         indexedModules.contains(module)
+    }
+
+    public func addIndexExcludedModules(_ modules: Set<String>) {
+        indexExcludedModules.formUnion(modules)
+    }
+
+    /// Whether every declaration of the module is known: it is indexed and `index_exclude` leaves none of its files
+    /// out, so that a reference to it cannot go unseen.
+    public func isModuleFullyIndexed(_ module: String) -> Bool {
+        indexedModules.contains(module) && !indexExcludedModules.contains(module)
     }
 
     public func addExportedModule(_ module: String, exportedBy exportingModules: Set<String>) {

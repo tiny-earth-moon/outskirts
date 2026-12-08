@@ -126,6 +126,29 @@ final class ConfigurationSchemaTest: XCTestCase {
         }
     }
 
+    func testSchemaCommandPrintsTheCommittedSchemaOfEachVersion() throws {
+        let v1 = try Data(contentsOf: ProjectRootPath.appending("outskirts.schema.json").url)
+        let v2 = try Data(contentsOf: ProjectRootPath.appending("schemas/config-v2.json").url)
+
+        XCTAssertEqual(try schemaCommandOutput([]), v1)
+        XCTAssertEqual(try schemaCommandOutput(["--version", "1"]), v1)
+        XCTAssertEqual(try schemaCommandOutput(["--version", "2"]), v2)
+        XCTAssertEqual(try runSchemaCommand(["--version", "3"]).status, 64)
+    }
+
+    private func schemaCommandOutput(_ arguments: [String]) throws -> Data {
+        let output = try runSchemaCommand(arguments)
+        XCTAssertEqual(output.status, 0)
+        return output.stdout
+    }
+
+    private func runSchemaCommand(_ arguments: [String]) throws -> CapturedProcessOutput {
+        let directory = try makeTemporaryDirectory("outskirts-config-schema")
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        return try runCapturingOutput(locatePeripheryExecutable(near: Self.self), ["config", "schema"] + arguments, outputDirectory: directory)
+    }
+
     func testCommittedSchemaIsTheGeneratedOne() throws {
         let committed = try String(contentsOfFile: ProjectRootPath.appending("outskirts.schema.json").string, encoding: .utf8)
 

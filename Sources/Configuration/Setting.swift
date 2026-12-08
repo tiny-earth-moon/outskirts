@@ -7,6 +7,8 @@ protocol AbstractSetting {
     var key: String { get }
     var kind: SettingValueKind { get }
     var hasNonDefaultValue: Bool { get }
+    /// Whether the user gave the setting, in the configuration file or on the command line, whatever its value.
+    var isGiven: Bool { get }
     /// The default value as it is written in the configuration file, nil when the setting has none.
     var defaultJSONValue: JSONValue? { get }
     var wrappedValue: Value { get }

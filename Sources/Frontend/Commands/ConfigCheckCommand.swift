@@ -10,7 +10,7 @@ import SystemPackage
 struct ConfigCheckCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "check",
-        abstract: "Check the configuration file without scanning: unknown keys, values of the wrong type, invalid 'report_exclude' and 'retain_attributes' entries, baseline and output paths; with '--check-project', also the project the configuration names (it exists, and so do its schemes, excluded targets and variant configurations), without building. Exits with status 1 on any problem; with '--exit-codes v2', 2 on an error, 0 on warnings only, 1 on warnings with '--strict'"
+        abstract: "Check the configuration file without scanning: unknown keys, values of the wrong type (errors with their line and column in a 'version: 2' file), invalid 'report_exclude' and 'retain_attributes' entries, baseline and output paths; with '--check-project', also the project the configuration names (it exists, and so do its schemes, excluded targets and variant configurations), without building. Exits with status 1 on any problem; with '--exit-codes v2', 2 on an error, 0 on warnings only, 1 on warnings with '--strict'"
     )
 
     @Option(help: "Path to the root directory of your project (default: the current directory)", completion: .directory)
@@ -46,10 +46,16 @@ struct ConfigCheckCommand: ParsableCommand {
 
         let logger = Logger(quiet: false, verbose: false, colorMode: .auto, messagesToStderr: true)
         var warnings: [String] = []
-        try configuration.load(from: path) { warnings.append($0) }
-        var errors = Self.errors(in: configuration)
-        if checkProject {
-            errors += ConfigProjectCheck.errors(in: configuration, shell: ShellImpl(logger: logger), logger: logger)
+        var errors: [String]
+        // The problems of a `version: 2` file are the scan's own errors; the options are checked once the file is valid.
+        do {
+            try configuration.load(from: path) { warnings.append($0) }
+            errors = Self.errors(in: configuration)
+            if checkProject {
+                errors += ConfigProjectCheck.errors(in: configuration, shell: ShellImpl(logger: logger), logger: logger)
+            }
+        } catch let PeripheryError.invalidConfigurationFile(problems) {
+            errors = problems
         }
 
         warnings.forEach { logger.warn($0) }

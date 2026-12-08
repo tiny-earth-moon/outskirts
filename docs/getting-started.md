@@ -229,7 +229,9 @@ Linux is built and tested in CI on Ubuntu, in the official Swift container. Mini
 | `outskirts check-update` | Check whether a newer version is available. |
 | `outskirts clear-cache` | Clear the build cache of outskirts. |
 | `outskirts config check` | Check the configuration file without scanning, exit status 1 on any problem (with `--exit-codes v2`: 2 on an error, 0 on warnings only, 1 on warnings with `--strict`); with `--check-project`, also check the project, its schemes, excluded targets and variant configurations, without building. |
-| `outskirts config schema` | Print the JSON Schema of the configuration file. |
+| `outskirts config migrate` | Print the configuration file rewritten in the [format 2](configuration.md#migrating-a-file-to-the-format-2), comments kept, after checking that it gives the same settings; `--apply` writes it over the file, which must be inside the project root. |
+| `outskirts config print` | Print the configuration in effect as a [format 2](configuration.md#printing-the-configuration-in-effect) document, extended files and overrides applied; `--all` prints every setting, `--format json` a sorted JSON for a script or an editor. |
+| `outskirts config schema` | Print the JSON Schema of the configuration file; `--version 2` prints the one of the [format 2](configuration.md#format-2-40-preview) preview. |
 | `outskirts baseline migrate` | Scan, then convert the baseline given to `--baseline` to version 3, keyed by result id: print the plan, or write it with `--apply`; since 3.31.0, see [Baselines](baselines.md#version-3-and-baseline-migrate). |
 | `outskirts list-rules` | List every rule with its id, default state, key and description (`--format json` for a script), since 3.30.0; see [Rules](configuration.md#rules). |
 | `outskirts version` | Print the version of outskirts, also printed by `outskirts --version` since 3.21.0. |

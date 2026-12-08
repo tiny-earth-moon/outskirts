@@ -221,6 +221,10 @@ struct ScanCommand: ParsableCommand {
         configurationWarnings.forEach { logger.warn($0, canQuiet: false) }
         ScanPreflight.applyOutputFormatRequirements(to: configuration, logger: logger)
         ScanPreflight.ignoredOptionWarnings(of: configuration).forEach { logger.warn($0) }
+        // The format 1 still works: a suggestion, which --quiet silences.
+        if let warning = ScanPreflight.format1Warning(of: configuration) {
+            logger.warn(warning)
+        }
         // Deprecations are announced before 4.0 removes them, so even with --quiet.
         ScanPreflight.deprecationWarnings(of: configuration, noColor: miscellaneousOptions.noColor).forEach { logger.warn($0, canQuiet: false) }
         logger.contextualized(with: "version").debug(PeripheryVersion)
@@ -292,7 +296,16 @@ struct ScanCommand: ParsableCommand {
         var configurationWarnings: [String] = []
 
         if !projectOptions.setup {
-            try configuration.load(from: projectOptions.config) { configurationWarnings.append($0) }
+            do {
+                try configuration.load(from: projectOptions.config) { configurationWarnings.append($0) }
+            } catch let PeripheryError.invalidConfigurationFile(problems) {
+                // A `version: 2` file with problems still gives the status contract when its own value is valid; the
+                // option wins. Nothing is built.
+                if resultsOptions.exitCodes == nil {
+                    ExitCodes.selected = configuration.exitCodes
+                }
+                throw PeripheryError.invalidConfigurationFile(problems: problems)
+            }
         }
 
         configuration.guidedSetup = projectOptions.setup

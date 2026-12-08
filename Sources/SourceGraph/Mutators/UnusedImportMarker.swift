@@ -150,10 +150,10 @@ final class UnusedImportMarker: SourceGraphMutator {
                         !$0.isExported &&
                         // Exclude explicitly retained modules.
                         !retainedModules.contains($0.module) &&
-                        // Only Consider modules that have been indexed as we need to see which modules
-                        // they export. System modules are only considered when every referenced declaration
-                        // of the file has a known module.
-                        (graph.isModuleIndexed($0.module) || analysesSystemModule($0.module, in: file)) &&
+                        // Only Consider modules that have been fully indexed as we need to see which modules
+                        // they export, and a reference to a declaration of a file left out goes unseen. System
+                        // modules are only considered when every referenced declaration of the file has a known module.
+                        (graph.isModuleFullyIndexed($0.module) || analysesSystemModule($0.module, in: file)) &&
                         !referencedModules.contains($0.module) &&
                         !graph.moduleExportsUnindexedModules($0.module)
                 }

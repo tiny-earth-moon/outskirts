@@ -90,8 +90,8 @@ public final class ChangedSinceFilter {
             let inTree = ["-c", "core.quotePath=false"]
 
             do {
-                try git(["rev-parse", "--verify", "--quiet", "\(ref)^{commit}"])
-            } catch PeripheryError.shellCommandFailed {
+                _ = try Git.verifyCommit(ref, quiet: true, in: projectRoot)
+            } catch GitError.failed {
                 throw PeripheryError.unknownGitRef(ref: ref)
             }
 
@@ -103,7 +103,7 @@ public final class ChangedSinceFilter {
             } catch let GitError.failed(command, status, message) {
                 throw PeripheryError.shellCommandFailed(cmd: ["git", command], status: status, output: message)
             }
-            let others = try git(inTree + ["ls-files", "--others", "--exclude-standard", "-z", "--full-name", "--", ":/"])
+            let others = try git(inTree + Git.untrackedFilesArguments + ["--full-name", "--", ":/"])
 
             func canonical(_ relative: Substring) -> String {
                 ChangedSinceFilter.canonical(FilePath(String(relative)), relativeTo: root)

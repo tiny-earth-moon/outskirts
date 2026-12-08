@@ -164,9 +164,9 @@
             indexStorePaths: Set<FilePath>,
             excludedModules: Set<String>,
             logger: ContextualLogger
-        ) throws -> (sourceFiles: [SourceFile: [IndexUnit]], unreadableUnits: [String]) {
+        ) throws -> SourceFileCollector.Collection {
             let stores = Self.localPackageStores(packages, indexedModules: indexedModules, besides: indexStorePaths)
-            guard !stores.isEmpty else { return ([:], []) }
+            guard !stores.isEmpty else { return ([:], [], []) }
 
             let collector = SourceFileCollector(
                 indexStorePaths: Set(stores.keys),
@@ -182,7 +182,7 @@
                 return try collector.collect()
             } catch let PeripheryError.emptyIndexStore(paths) {
                 logger.warn("The SwiftPM index stores \(paths.joined(separator: ", ")) of the local packages hold none of the targets the Xcode index lacks, the uses in their test targets are not scanned.")
-                return ([:], [])
+                return ([:], [], [])
             }
         }
 
@@ -403,9 +403,9 @@
                 logger: logger,
                 configuration: configuration
             )
-            let (xcodeSourceFiles, xcodeUnreadableUnits) = try collector.collect()
+            let (xcodeSourceFiles, xcodeUnreadableUnits, xcodeIndexExcludedModules) = try collector.collect()
             let indexedModules = xcodeSourceFiles.keys.flatMapSet(\.modules)
-            let (packageSourceFiles, packageUnreadableUnits) = try localPackageSourceFiles(
+            let (packageSourceFiles, packageUnreadableUnits, packageIndexExcludedModules) = try localPackageSourceFiles(
                 localPackages,
                 indexedModules: indexedModules,
                 indexStorePaths: indexStorePaths,
@@ -428,6 +428,7 @@
                 expectedSourceFiles: expectedSourceFiles,
                 coverageTargets: coverageTargets,
                 unreadableUnits: unreadableUnits,
+                indexExcludedModules: xcodeIndexExcludedModules.union(packageIndexExcludedModules),
                 indexStorePaths: indexStorePaths,
                 globalAccentColorNames: targets.flatMapSet(\.globalAccentColorNames),
                 modulesWithIndexedConsumers: localPackages.flatMapSet(\.libraryModules),

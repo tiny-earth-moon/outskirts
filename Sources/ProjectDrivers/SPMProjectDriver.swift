@@ -295,7 +295,7 @@ extension SPMProjectDriver: ProjectDriver {
             logger: logger,
             configuration: configuration
         )
-        let (sourceFiles, unreadableUnits) = try collector.collect()
+        let (sourceFiles, unreadableUnits, indexExcludedModules) = try collector.collect()
 
         return IndexPlan(
             sourceFiles: sourceFiles,
@@ -306,6 +306,7 @@ extension SPMProjectDriver: ProjectDriver {
             expectedSourceFiles: expectedSourceFiles,
             coverageTargets: configuration.strictIndexCoverage ? try coverageTargets(of: description.targets.filter { expectedSourceFiles.keys.contains($0.name) }) : [:],
             unreadableUnits: unreadableUnits,
+            indexExcludedModules: indexExcludedModules,
             indexStorePaths: indexStorePaths,
             buildDirectories: scratchPaths
         )

@@ -1,13 +1,23 @@
+# yaml-language-server: $schema=https://outskirts.dev/schemas/config-v2.json
 # Self-scan of this package, run in CI with `outskirts scan --strict`.
-retain_hashable_properties: true
-# Some references are only in platform conditional blocks that a single-platform scan does not compile.
-disable_platform_conditional_retention: false
-report_exclude:
+
+version: 2
+
+exclude:
   # Fixture projects scanned by the tests: their unused code is what the tests expect outskirts to find.
+  report:
   - Tests/SPMTests/SPMProject*/**
   - Tests/XcodeTests/*Project/**
   - Tests/AccessibilityTests/AccessibilityProject/**
   - Tests/Fixtures/**
   - Tests/ExecutableFixtures/**
-enable_redundant_access_level_analysis: true
-enable_open_final_analysis: true
+
+rules:
+  redundant-open: on
+  missing-final: on
+  redundant-access-level: on
+
+retain:
+  properties_of: [Hashable]
+  # Some references are only in platform conditional blocks that a single-platform scan does not compile.
+  platform_conditional: true

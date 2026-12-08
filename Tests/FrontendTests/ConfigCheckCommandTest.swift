@@ -94,6 +94,23 @@ final class ConfigCheckCommandTest: XCTestCase {
         XCTAssertEqual(try check(["--exit-codes", "v2", "--config", "missing.yml"]).status, 2)
     }
 
+    func testFormat2ProblemsAreErrorsWithTheirLine() throws {
+        try write(".outskirts.yml", "version: 2\nproject:\n  schemse: [App]\nreport:\n  format: xml\n  strict: maybe\n")
+
+        let output = try check([])
+        XCTAssertEqual(output.status, 1, output.stderr)
+        XCTAssertTrue(output.stderr.contains("error: .outskirts.yml:3:3: unknown key 'project.schemse' (did you mean 'project.schemes'?)"), output.stderr)
+        XCTAssertTrue(output.stderr.contains("error: .outskirts.yml:6:11: 'report.strict': expected a boolean, got 'maybe'"), output.stderr)
+        XCTAssertTrue(output.stderr.contains(".outskirts.yml: 3 problems found"), output.stderr)
+        XCTAssertEqual(try check(["--strict"]).status, 1)
+        XCTAssertEqual(try check(["--exit-codes", "v2"]).status, 2)
+
+        try write(".outskirts.yml", "version: 2\nreport:\n  strict: true\n")
+        let valid = try check(["--exit-codes", "v2", "--strict"])
+        XCTAssertEqual(valid.status, 0, valid.stderr)
+        XCTAssertEqual(valid.stdout, ".outskirts.yml: ok\n")
+    }
+
     func testExitCodesV2ExitsWithZeroOnWarningsAndOneWithStrict() throws {
         try write(".outskirts.yml", "retain_pubic: true\n")
 

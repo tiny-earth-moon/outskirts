@@ -44,13 +44,15 @@ open class SourceGraphTestCase: XCTestCase {
         }
     }
 
-    final func index(sourceFiles: [FilePath]? = nil, xcStringsModules: [FilePath: Set<String>] = [:], configuration: Configuration = .init()) {
-        Self.index(sourceFiles: sourceFiles, xcStringsModules: xcStringsModules, configuration: configuration)
+    final func index(sourceFiles: [FilePath]? = nil, indexExcludedModules: Set<String> = [], xcStringsModules: [FilePath: Set<String>] = [:], configuration: Configuration = .init()) {
+        Self.index(sourceFiles: sourceFiles, indexExcludedModules: indexExcludedModules, xcStringsModules: xcStringsModules, configuration: configuration)
     }
 
+    /// - Parameter indexExcludedModules: with `sourceFiles`, the modules some files of which `index_exclude` leaves out.
     /// - Parameter xcStringsModules: String Catalogs to read besides those of the plan, with their owning modules.
     static func index(
         sourceFiles: [FilePath]? = nil,
+        indexExcludedModules: Set<String> = [],
         xibPaths: Set<FilePath> = [],
         plistPaths: Set<FilePath> = [],
         xcStringsModules: [FilePath: Set<String>] = [:],
@@ -67,6 +69,7 @@ open class SourceGraphTestCase: XCTestCase {
                 xcMappingModelPaths: plan.xcMappingModelPaths,
                 xcStringsPaths: plan.xcStringsPaths.union(xcStringsModules.keys),
                 xcStringsModules: xcStringsModules,
+                indexExcludedModules: indexExcludedModules,
                 indexStorePaths: plan.indexStorePaths
             )
         } else if !xcStringsModules.isEmpty {

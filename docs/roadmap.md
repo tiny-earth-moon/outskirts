@@ -12,6 +12,7 @@ Issues carry a priority label, from `P1` (first) to `P3`.
 
 Recent releases, newest first:
 
+- **3.33.0** (2026-12-08): configuration format 2 as a 4.0 preview (`version: 2`, strict validation, `extends`, `overrides`), `config migrate` and `config print`; Metal functions called through a `ShaderLibrary` value kept; unused imports of modules partly left out by `index_exclude` no longer reported.
 - **3.32.0** (2026-12-02): notice release for 4.0: deprecation warnings, a notice on single-build Xcode scans, update notices bounded to the installed major, and the [migrating to 4.0](migrating-to-4.0.md) guide.
 - **3.31.0** (2026-12-01): stable result ids and the `json-v2` format; version 3 baselines and `baseline migrate`; test-only code of local Swift packages in Xcode projects; `scan --print-commands`; `config check --check-project`; `fix` accepts `every_variant` scans.
 - **3.30.0** (2026-11-29): opt-in exit codes v2 (`--exit-codes v2`) that tell results from failures; stable rule ids, `outskirts list-rules`, `--enable-rule` and `--disable-rule`; comma-separated variant lists.

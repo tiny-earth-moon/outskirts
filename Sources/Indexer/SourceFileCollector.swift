@@ -15,7 +15,13 @@ public struct SourceFileCollector {
         /// With `index_built_from`: the main files of the units whose source file no longer exists, and of all units.
         let missing: [FilePath]
         let mainFiles: [FilePath]
+        /// The modules of the existing files an `index_exclude` pattern leaves out.
+        let indexExcludedModules: Set<String>
     }
+
+    /// The source files to index; the names of the index store units that cannot be read; the modules some files of
+    /// which an `index_exclude` pattern leaves out, whose declarations are then partly unknown.
+    public typealias Collection = (sourceFiles: [SourceFile: [IndexUnit]], unreadableUnits: [String], indexExcludedModules: Set<String>)
 
     /// The units `currentUnits` compares: those of a module and platform, and with `every_variant` of an index store.
     private struct UnitGroup: Hashable {
@@ -59,8 +65,7 @@ public struct SourceFileCollector {
         self.configuration = configuration
     }
 
-    /// The source files to index, and the names of the index store units that cannot be read.
-    public func collect() throws -> (sourceFiles: [SourceFile: [IndexUnit]], unreadableUnits: [String]) {
+    public func collect() throws -> Collection {
         let excludedTargets = excludedModules.union(configuration.excludeTargets)
         let currentFilePath = FilePath.current
         let logger = logger
@@ -83,6 +88,7 @@ public struct SourceFileCollector {
                 var hasIgnoredUnit = false
                 var missing: [FilePath] = []
                 var mainFiles: [FilePath] = []
+                var indexExcludedModules: Set<String> = []
 
                 let collected = units.filter { !$0.isSystem }.compactMap { unit -> (FilePath, FilePath, IndexStore, UnitReader, String, Date?)? in
                     let filePath = unit.mainFile
@@ -115,12 +121,15 @@ public struct SourceFileCollector {
 
                     if file.exists {
                         hasIgnoredUnit = true
+                        if configuration.isIndexExcludedByPattern(file, buildDirectories: buildDirectories) {
+                            indexExcludedModules.insert(unit.moduleName)
+                        }
                     }
 
                     return nil
                 }
 
-                return [StoreUnits(path: indexStorePath, collected: collected, unreadable: unreadable, hasIgnoredUnit: hasIgnoredUnit, missing: missing, mainFiles: mainFiles)]
+                return [StoreUnits(path: indexStorePath, collected: collected, unreadable: unreadable, hasIgnoredUnit: hasIgnoredUnit, missing: missing, mainFiles: mainFiles, indexExcludedModules: indexExcludedModules)]
             }
         let unreadableUnits = storeResults.reduce(into: [FilePath: Set<String>]()) { $0[$1.path] = Set($1.unreadable) }
         if let warning = try Self.unreadableUnitsWarning(unreadableUnits, relativeTo: currentFilePath, buildSkipped: configuration.skipBuild, strict: configuration.strictIndex) {
@@ -136,11 +145,7 @@ public struct SourceFileCollector {
             throw PeripheryError.emptyIndexStore(indexStorePaths: indexStorePaths.map(\.string).sorted())
         }
 
-        let collected = collectedUnits
-            .reduce(into: [FilePath: [(FilePath, IndexStore, UnitReader, String, Date?)]]()) { result, tuple in
-                let (file, indexStorePath, indexStore, unit, module, date) = tuple
-                result[file, default: []].append((indexStorePath, indexStore, unit, module, date))
-            }
+        let collected = Self.unitsByFile(collectedUnits)
 
         var sourceFiles: [SourceFile: [IndexUnit]] = [:]
         var outdatedFiles: [FilePath: Set<FilePath>] = [:]
@@ -191,7 +196,16 @@ public struct SourceFileCollector {
             try warnAboutChanges(since: freshness, in: storeResults, changedFiles: changedFiles, filesJudgedByDate: filesJudgedByDate, projectRoot: projectRoot)
         }
 
-        return (sourceFiles, unreadableUnits.values.flatMap(\.self).sorted())
+        return (sourceFiles, unreadableUnits.values.flatMap(\.self).sorted(), storeResults.flatMapSet(\.indexExcludedModules))
+    }
+
+    private static func unitsByFile(
+        _ units: [(FilePath, FilePath, IndexStore, UnitReader, String, Date?)]
+    ) -> [FilePath: [(FilePath, IndexStore, UnitReader, String, Date?)]] {
+        units.reduce(into: [:]) { result, tuple in
+            let (file, indexStorePath, indexStore, unit, module, date) = tuple
+            result[file, default: []].append((indexStorePath, indexStore, unit, module, date))
+        }
     }
 
     /// Whether a file compiled into `modules` belongs to test targets only: a file also compiled into a module that is

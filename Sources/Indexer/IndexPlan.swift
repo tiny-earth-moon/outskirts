@@ -18,6 +18,8 @@ public struct IndexPlan {
     public let coverageTargets: [String: CoverageTarget]
     /// The names of the index store units that could not be read, whose source files are missing from `sourceFiles`.
     public let unreadableUnits: [String]
+    /// The modules some source files of which `index_exclude` leaves out: their declarations are partly unknown.
+    public let indexExcludedModules: Set<String>
     public let indexStorePaths: Set<FilePath>
     /// The directories the build writes to wherever they are, such as the scratch path of a Swift package, whose files
     /// are left out as `index_exclude` leaves files out.
@@ -43,6 +45,7 @@ public struct IndexPlan {
         expectedSourceFiles: [String: Set<FilePath>] = [:],
         coverageTargets: [String: CoverageTarget] = [:],
         unreadableUnits: [String] = [],
+        indexExcludedModules: Set<String> = [],
         indexStorePaths: Set<FilePath> = [],
         buildDirectories: Set<FilePath> = [],
         globalAccentColorNames: Set<String>? = nil,
@@ -59,6 +62,7 @@ public struct IndexPlan {
         self.expectedSourceFiles = expectedSourceFiles
         self.coverageTargets = coverageTargets
         self.unreadableUnits = unreadableUnits
+        self.indexExcludedModules = indexExcludedModules
         self.indexStorePaths = indexStorePaths
         self.buildDirectories = buildDirectories
         self.globalAccentColorNames = globalAccentColorNames

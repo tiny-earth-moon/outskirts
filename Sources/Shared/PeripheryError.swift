@@ -6,6 +6,9 @@ public enum PeripheryError: Error, LocalizedError, CustomStringConvertible {
     case shellCommandKilled(cmd: [String], signal: Int32, output: String)
     case executableNotFound(name: String, searchPath: [String])
     case usageError(String)
+    /// A configuration file of the format 2 with problems: each is `file:line:column: message`, all found before
+    /// anything is built.
+    case invalidConfigurationFile(problems: [String])
     case notInGitWorkTree(path: String)
     case unknownGitRef(ref: String)
     case removedBazelOption(String)
@@ -61,6 +64,8 @@ public enum PeripheryError: Error, LocalizedError, CustomStringConvertible {
             return "Executable '\(name)' not found in PATH: \(searchPath.joined(separator: ":"))"
         case let .usageError(message):
             return message
+        case let .invalidConfigurationFile(problems):
+            return problems.joined(separator: "\n")
         case let .notInGitWorkTree(path):
             return "The '--changed-since' option needs a git work tree, but '\(path)' is not inside one."
         case let .unknownGitRef(ref):
@@ -161,7 +166,7 @@ public enum PeripheryError: Error, LocalizedError, CustomStringConvertible {
         switch self {
         case .foundIssues, .staleBaselineEntries:
             .findings
-        case .usageError, .removedBazelOption, .pathDoesNotExist, .changeCurrentDirectoryFailed,
+        case .usageError, .invalidConfigurationFile, .removedBazelOption, .pathDoesNotExist, .changeCurrentDirectoryFailed,
              .derivedDataPathNotFound, .derivedDataPathNotADirectory:
             .configuration
         case .shellCommandFailed, .shellCommandKilled, .executableNotFound, .notInGitWorkTree, .unknownGitRef,

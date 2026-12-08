@@ -15,7 +15,7 @@ final class SourceFileCollectorStoreTest: FixtureSourceGraphTestCase {
         testModules: Set<String> = [],
         buildDirectories: Set<FilePath> = [],
         indexExclude: [String] = []
-    ) throws -> (sourceFiles: [SourceFile: [IndexUnit]], unreadableUnits: [String]) {
+    ) throws -> SourceFileCollector.Collection {
         let configuration = Configuration()
         configuration.apply(\.$excludeTargets, excludeTargets)
         configuration.apply(\.$indexExclude, indexExclude)
@@ -61,6 +61,25 @@ final class SourceFileCollectorStoreTest: FixtureSourceGraphTestCase {
 
         XCTAssertTrue(Set(collected.sourceFiles.keys.map(\.path)).isDisjoint(with: excluded))
         XCTAssertEqual(collected.sourceFiles.count, all.count - excluded.count)
+    }
+
+    func testModulesWithAFileLeftOutByAnIndexExcludePattern_areReported() throws {
+        let all = try collect().sourceFiles
+        let widget = try XCTUnwrap(files(ofModule: "UnusedImportFixtureA", in: all).first { $0.lastComponent?.string == "PartialExclusionWidget.swift" })
+
+        let collected = try collect(indexExclude: [widget.string])
+
+        XCTAssertEqual(collected.indexExcludedModules, ["UnusedImportFixtureA"])
+        XCTAssertFalse(files(ofModule: "UnusedImportFixtureA", in: collected.sourceFiles).isEmpty)
+        XCTAssertEqual(try collect().indexExcludedModules, [])
+    }
+
+    /// The files of a build directory are not the project's own: leaving them out makes no module partly indexed.
+    func testModulesWithAFileInABuildDirectory_areNotReported() throws {
+        let all = try collect().sourceFiles
+        let directory = try XCTUnwrap(files(ofModule: "UnusedImportFixtureA", in: all).first).removingLastComponent()
+
+        XCTAssertEqual(try collect(buildDirectories: [directory]).indexExcludedModules, [])
     }
 
     /// A dependency checked out in a scratch path that the default `index_exclude` does not match, such as one outside

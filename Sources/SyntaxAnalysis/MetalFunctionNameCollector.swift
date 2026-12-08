@@ -10,7 +10,9 @@ import SwiftSyntax
 ///
 /// SwiftUI looks a shader up by name through `ShaderLibrary`: a dynamic member (`ShaderLibrary.default.ripple`,
 /// `ShaderLibrary.bundle(.module).ripple`, `ShaderLibrary.ripple`), its `[dynamicMember:]` subscript, and the `name:`
-/// argument of `ShaderFunction(library:name:)` name a Metal function too.
+/// argument of `ShaderFunction(library:name:)` name a Metal function too. A lookup on any other expression, such as
+/// a variable, a property, a parameter or a call returning a `ShaderLibrary`, names one only when the index store
+/// records a reference to the `ShaderLibrary` dynamic member subscript at its member, or at its `[`.
 ///
 /// It also collects the calls that create a Metal library from something other than the `.metal` files of the
 /// project: `makeLibrary(source:)`, `makeLibrary(URL:)`, `makeLibrary(filepath:)`, `makeLibrary(data:)`,
@@ -18,7 +20,8 @@ import SwiftSyntax
 public final class MetalFunctionNameCollector: SyntaxVisitor {
     public struct Candidate: Hashable {
         public let reference: MetalFunctionNameReference
-        /// The position of the `name` token of an assignment, `nil` for a call, which needs no confirmation.
+        /// The position the index store must confirm: the `name` token of an assignment, or the member or the `[` of a
+        /// lookup whose base is not syntactically a `ShaderLibrary`; `nil` when the syntax alone is enough.
         public let propertyLocation: Location?
     }
 
@@ -84,22 +87,30 @@ public final class MetalFunctionNameCollector: SyntaxVisitor {
     }
 
     override public func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
-        guard let base = node.base, Self.isShaderLibrary(base) else { return .visitChildren }
+        guard let base = node.base, node.declName.argumentNames == nil,
+              !Self.isAssignmentTarget(node)
+        else { return .visitChildren }
 
         let name = node.declName.baseName.text
         guard !Self.shaderLibraryMembers.contains(name) else { return .visitChildren }
 
         let location = sourceLocationBuilder.location(at: node.declName.baseName.positionAfterSkippingLeadingTrivia)
-        candidates.append(Candidate(reference: MetalFunctionNameReference(name: name, location: location), propertyLocation: nil))
+        let reference = MetalFunctionNameReference(name: name, location: location)
+        // A library held by a variable, a property, a parameter or a call result is only known from the index.
+        let lookupLocation = Self.isShaderLibrary(base) ? nil : location
+        candidates.append(Candidate(reference: reference, propertyLocation: lookupLocation))
         return .visitChildren
     }
 
     override public func visit(_ node: SubscriptCallExprSyntax) -> SyntaxVisitorContinueKind {
-        guard Self.isShaderLibrary(node.calledExpression),
-              let argument = node.arguments.first, argument.label?.text == "dynamicMember"
+        guard let argument = node.arguments.first, argument.label?.text == "dynamicMember",
+              node.arguments.count == 1
         else { return .visitChildren }
 
-        candidates.append(Candidate(reference: reference(to: argument.expression), propertyLocation: nil))
+        let lookupLocation = Self.isShaderLibrary(node.calledExpression)
+            ? nil
+            : sourceLocationBuilder.location(at: node.leftSquare.positionAfterSkippingLeadingTrivia)
+        candidates.append(Candidate(reference: reference(to: argument.expression), propertyLocation: lookupLocation))
         return .visitChildren
     }
 
@@ -149,6 +160,20 @@ public final class MetalFunctionNameCollector: SyntaxVisitor {
             return isShaderLibrary(call.calledExpression)
         }
         return false
+    }
+
+    /// Whether the member is assigned to: a `ShaderLibrary` lookup is read-only, and an assigned `name` member is
+    /// confirmed as a `MTLFunctionDescriptor.name` at the same position.
+    private static func isAssignmentTarget(_ node: MemberAccessExprSyntax) -> Bool {
+        if let infix = node.parent?.as(InfixOperatorExprSyntax.self) {
+            return infix.leftOperand.id == node.id && infix.operator.is(AssignmentExprSyntax.self)
+        }
+        guard let list = node.parent?.as(ExprListSyntax.self) else { return false }
+
+        let elements = Array(list)
+        guard let index = elements.firstIndex(where: { $0.id == node.id }), index + 1 < elements.count else { return false }
+
+        return elements[index + 1].is(AssignmentExprSyntax.self)
     }
 
     private func collectRuntimeLibrary(calleeName: String, call node: FunctionCallExprSyntax) {

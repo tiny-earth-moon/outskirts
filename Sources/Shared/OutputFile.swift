@@ -30,6 +30,15 @@ public enum OutputFile {
         return destination
     }
 
+    /// Writes a file that must stay inside `root` once normalized and its symbolic links resolved (a link inside the
+    /// root is kept and its target written), with `hint` closing the error that refuses it. Returns the path written.
+    @discardableResult
+    public static func writeConfined(_ data: Data, to path: FilePath, within root: FilePath, hint: String) throws -> FilePath {
+        let destination = try confinedRealPath(of: path, within: root, from: nil, hint: hint)
+        try data.write(to: URL(fileURLWithPath: destination.string), options: .atomic)
+        return destination
+    }
+
     /// Whether the last component of `path` is a symbolic link.
     public static func isSymbolicLink(_ path: String) -> Bool {
         var info = stat()

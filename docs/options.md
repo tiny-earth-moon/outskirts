@@ -24,13 +24,13 @@ See [Configuration: Command line and file](configuration.md#command-line-and-fil
 
 Root directory of the project, from which relative paths are resolved. Default: the current directory.
 
-See [Configuration: The configuration file](configuration.md#the-configuration-file), [Configuration: Command line and file](configuration.md#command-line-and-file), [Configuration: Paths](configuration.md#paths), [Baselines: Options](baselines.md#options).
+See [Configuration: The configuration file](configuration.md#the-configuration-file), [Configuration: Command line and file](configuration.md#command-line-and-file), [Configuration: Printing the configuration in effect](configuration.md#printing-the-configuration-in-effect), [Configuration: Paths](configuration.md#paths).
 
 ### `--config`
 
 Configuration file. A relative path is resolved from `--project-root`. Default: `.outskirts.yml`, else `.periphery.yml`, in the project root.
 
-See [Configuration: The configuration file](configuration.md#the-configuration-file), [Configuration: Command line and file](configuration.md#command-line-and-file), [Configuration: Paths](configuration.md#paths).
+See [Configuration: The configuration file](configuration.md#the-configuration-file), [Configuration: Command line and file](configuration.md#command-line-and-file), [Configuration: Printing the configuration in effect](configuration.md#printing-the-configuration-in-effect), [Configuration: Paths](configuration.md#paths).
 
 ### `--print-commands`
 
@@ -596,7 +596,7 @@ Deprecated, removed in 4.0: use external_codable_protocols, which has the same e
 
 Key `external_encodable_protocols` · list of strings · default empty.
 
-See [Framework conventions and retention: Codable](framework-conventions.md#codable), [Migrating to 4.0: Removals](migrating-to-4.0.md#removals), [Migrating to 4.0: What to do now on 3.x](migrating-to-4.0.md#what-to-do-now-on-3x), [Roadmap: Toward 4.0](roadmap.md#toward-40).
+See [Framework conventions and retention: Codable](framework-conventions.md#codable), [Migrating to 4.0: Removals](migrating-to-4.0.md#removals), [Migrating to 4.0: What to do now on 3.x](migrating-to-4.0.md#what-to-do-now-on-3x), [Configuration: Migrating a file to the format 2](configuration.md#migrating-a-file-to-the-format-2).
 
 ### `--external-codable-protocols`
 
@@ -604,7 +604,7 @@ External protocols that inherit Codable; the properties and CodingKey enums of c
 
 Key `external_codable_protocols` · list of strings · default empty.
 
-See [Framework conventions and retention: Codable](framework-conventions.md#codable), [Migrating to 4.0: Removals](migrating-to-4.0.md#removals), [Migrating to 4.0: What to do now on 3.x](migrating-to-4.0.md#what-to-do-now-on-3x).
+See [Framework conventions and retention: Codable](framework-conventions.md#codable), [Migrating to 4.0: Removals](migrating-to-4.0.md#removals), [Migrating to 4.0: What to do now on 3.x](migrating-to-4.0.md#what-to-do-now-on-3x), [Configuration: Migrating a file to the format 2](configuration.md#migrating-a-file-to-the-format-2).
 
 ### `--external-test-case-classes`
 
@@ -710,7 +710,7 @@ Print only the results, and the configuration file warnings on stderr.
 
 Key `quiet` · flag, `--no-quiet` to switch off · default `false`.
 
-See [Getting started: Results and messages](getting-started.md#results-and-messages), [Migrating to 4.0](migrating-to-4.0.md), [Output formats: Writing to a file](output-formats.md#writing-to-a-file), [Continuous integration: Reusing the build](ci.md#reusing-the-build).
+See [Getting started: Results and messages](getting-started.md#results-and-messages), [Migrating to 4.0](migrating-to-4.0.md), [Configuration: Migrating a file to the format 2](configuration.md#migrating-a-file-to-the-format-2), [Output formats: Writing to a file](output-formats.md#writing-to-a-file).
 
 ### `--verbose`
 

@@ -206,10 +206,16 @@ struct SwiftIndexStoreReader {
 
     // MARK: - Private
 
-    /// The `name` property of `MTLFunctionDescriptor`, and its setter, which the index records at the same token.
+    /// The `name` property of `MTLFunctionDescriptor`, and its setter, which the index records at the same token, and
+    /// the dynamic member subscripts of `ShaderLibrary` and their getters, which it records at the member of a lookup
+    /// and at the `[` of an explicit `[dynamicMember:]`, whatever expression holds the library.
     private static let metalFunctionDescriptorNameUsrs: Set<String> = [
         "c:objc(cs)MTLFunctionDescriptor(py)name",
         "c:objc(cs)MTLFunctionDescriptor(im)setName:",
+        "s:7SwiftUI13ShaderLibraryV13dynamicMemberAA0C8FunctionVSS_tcip",
+        "s:7SwiftUI13ShaderLibraryV13dynamicMemberAA0C8FunctionVSS_tcig",
+        "s:7SwiftUI13ShaderLibraryV13dynamicMemberAA0C8FunctionVSS_tcipZ",
+        "s:7SwiftUI13ShaderLibraryV13dynamicMemberAA0C8FunctionVSS_tcigZ",
     ]
 
     private static let calleeSymbolKinds: Set<SymbolKind> = [

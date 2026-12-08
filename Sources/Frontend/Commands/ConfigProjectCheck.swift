@@ -1,4 +1,5 @@
 import Configuration
+import Extensions
 import Foundation
 import Logger
 import ProjectDrivers
@@ -120,7 +121,7 @@ enum ConfigProjectCheck {
     private static func closest(to name: String, in candidates: [String]) -> String? {
         let maxDistance = min(3, max(1, name.count / 4))
         return candidates
-            .map { (name: $0, distance: Configuration.editDistance(name.lowercased(), $0.lowercased())) }
+            .map { (name: $0, distance: name.lowercased().editDistance(to: $0.lowercased())) }
             .filter { $0.distance <= maxDistance }
             .min { $0.distance < $1.distance }?.name
     }

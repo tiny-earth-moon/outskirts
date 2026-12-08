@@ -32,6 +32,10 @@ public struct IndexPipeline {
             }
         }
 
+        if !configuration.disableUnusedImportAnalysis, !plan.indexExcludedModules.isEmpty {
+            graph.withLock { $0.addIndexExcludedModules(plan.indexExcludedModules) }
+        }
+
         if configuration.reportTestOnly, !plan.modulesWithIndexedConsumers.isEmpty {
             graph.withLock { $0.addModulesWithIndexedConsumers(plan.modulesWithIndexedConsumers) }
         }

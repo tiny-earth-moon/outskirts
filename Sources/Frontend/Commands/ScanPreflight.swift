@@ -16,6 +16,11 @@ enum ScanPreflight {
         logger.contextualized(with: "configuration").debug("'\(configuration.outputFormat.rawValue)' output requires relative paths, enabling '--relative-results'")
     }
 
+    /// Suggests `config migrate` when the configuration file read is of the format 1 (no `version`).
+    static func format1Warning(of configuration: Configuration) -> String? {
+        configuration.loadedFormat1File.map { "Configuration file '\($0.string)' uses format 1; 'outskirts config migrate' writes format 2." }
+    }
+
     /// Describes the options that were given but have no effect with the rest of the configuration.
     static func ignoredOptionWarnings(of configuration: Configuration) -> [String] {
         var warnings: [String] = []
