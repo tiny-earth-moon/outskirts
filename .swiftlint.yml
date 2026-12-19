@@ -1,6 +1,10 @@
 excluded:
   - "**/.build"
   - Tests/Fixtures
+  - Sources/CIndexStore
+  - Sources/IndexStore
+  - Sources/FilenameMatcher
+  - Tests/FilenameMatcherTests
   - Tests/AccessibilityTests/AccessibilityProject
   - Tests/XcodeTests/UIKitProject
   - Tests/XcodeTests/SwiftUIProject

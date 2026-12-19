@@ -1,1 +1,1 @@
-public let PeripheryVersion = "3.34.2"
+public let PeripheryVersion = "3.34.3"

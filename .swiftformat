@@ -2,6 +2,10 @@
 
 --exclude **/.build/
 --exclude Tests/Fixtures/
+--exclude Sources/CIndexStore/
+--exclude Sources/IndexStore/
+--exclude Sources/FilenameMatcher/
+--exclude Tests/FilenameMatcherTests/
 --exclude Tests/AccessibilityTests/AccessibilityProject/
 --exclude Tests/XcodeTests/UIKitProject/
 --exclude Tests/XcodeTests/SwiftUIProject/

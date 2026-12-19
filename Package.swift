@@ -1,15 +1,81 @@
 // swift-tools-version:6.0
+import Foundation
 import PackageDescription
+
+// IndexStore and CIndexStore are vendored from swift-index-store (Apache 2.0, Sources/IndexStore/LICENSE):
+// they link the toolchain's libIndexStore, found here as swift-index-store's own manifest does.
+#if os(macOS)
+    func xcodeDeveloperPath() -> String {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/xcode-select")
+        process.arguments = ["-p"]
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        do {
+            try process.run()
+        } catch {
+            fatalError("xcode-select -p failed: \(error)")
+        }
+        process.waitUntilExit()
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        guard let path = String(bytes: data, encoding: .utf8) else {
+            fatalError("xcode-select -p returned a non-UTF-8 path")
+        }
+
+        return path.trimmingCharacters(in: .newlines)
+    }
+
+    let indexStoreLibDir = "\(xcodeDeveloperPath())/Toolchains/XcodeDefault.xctoolchain/usr/lib"
+#else
+    func linuxToolchainLibraryDirectory(containing library: String) throws -> String {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        process.arguments = ["swiftc", "-print-target-info"]
+        let stdout = Pipe()
+        process.standardOutput = stdout
+        try process.run()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else {
+            throw NSError(
+                domain: "outskirts.Package",
+                code: Int(process.terminationStatus),
+                userInfo: [NSLocalizedDescriptionKey: "swiftc -print-target-info exited with status \(process.terminationStatus)"]
+            )
+        }
+
+        let targetInfo = try JSONSerialization.jsonObject(with: stdout.fileHandleForReading.readDataToEndOfFile()) as? [String: Any]
+        let paths = targetInfo?["paths"] as? [String: Any]
+        var candidates: [String] = (paths?["runtimeLibraryPaths"] as? [String]) ?? []
+        if let runtimeResourcePath = paths?["runtimeResourcePath"] as? String {
+            let url = URL(fileURLWithPath: runtimeResourcePath).resolvingSymlinksInPath()
+            candidates.append(url.path)
+            candidates.append(url.deletingLastPathComponent().path)
+            candidates.append(url.deletingLastPathComponent().deletingLastPathComponent().path)
+        }
+        if let directory = candidates.first(where: { FileManager.default.fileExists(atPath: "\($0)/\(library)") }) {
+            return directory
+        }
+        throw NSError(
+            domain: "outskirts.Package",
+            code: 1,
+            userInfo: [NSLocalizedDescriptionKey: "Could not locate \(library) from swiftc -print-target-info"]
+        )
+    }
+
+    let indexStoreLibDir = try linuxToolchainLibraryDirectory(containing: "libIndexStore.so")
+#endif
+
+let indexStoreLinkerSettings: [LinkerSetting] = [
+    .unsafeFlags(["-L\(indexStoreLibDir)"]),
+    .unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", indexStoreLibDir]),
+]
 
 var dependencies: [Package.Dependency] = [
     .package(url: "https://github.com/apple/swift-system", from: "1.0.0"),
     .package(url: "https://github.com/jpsim/Yams", from: "6.0.0"),
     .package(url: "https://github.com/tadija/AEXML", from: "4.0.0"),
     .package(url: "https://github.com/apple/swift-argument-parser", from: "1.0.0"),
-    // The fork has no release tag, so it is pinned by revision.
-    .package(url: "https://github.com/tiny-earth-moon/swift-index-store", revision: "ed1f232d33b8e03956af0f4206fbd30171a43138"),
     .package(url: "https://github.com/apple/swift-syntax", from: "604.0.0"),
-    .package(url: "https://github.com/tiny-earth-moon/swift-filename-matcher", from: "2.0.0"),
 ]
 
 #if os(macOS)
@@ -32,7 +98,7 @@ var frontendDependencies: [PackageDescription.Target.Dependency] = [
     .target(name: "PeripheryKit"),
     .target(name: "ProjectDrivers"),
     .product(name: "ArgumentParser", package: "swift-argument-parser"),
-    .product(name: "FilenameMatcher", package: "swift-filename-matcher"),
+    .target(name: "FilenameMatcher"),
     .product(name: "SystemPackage", package: "swift-system"),
 ]
 
@@ -43,7 +109,7 @@ var projectDriverDependencies: [PackageDescription.Target.Dependency] = [
     .target(name: "SourceGraph"),
     .target(name: "Shared"),
     .target(name: "Indexer"),
-    .product(name: "IndexStore", package: "swift-index-store"),
+    .target(name: "IndexStore"),
     .product(name: "SystemPackage", package: "swift-system"),
 ]
 
@@ -62,13 +128,17 @@ var targets: [PackageDescription.Target] = [
         swiftSettings: swift6
     ),
     .target(
+        name: "FilenameMatcher",
+        exclude: ["LICENSE.md"]
+    ),
+    .target(
         name: "Configuration",
         dependencies: [
             .target(name: "Extensions"),
             .target(name: "Shared"),
             .product(name: "Yams", package: "Yams"),
             .product(name: "SystemPackage", package: "swift-system"),
-            .product(name: "FilenameMatcher", package: "swift-filename-matcher"),
+            .target(name: "FilenameMatcher"),
         ],
         swiftSettings: swift6
     ),
@@ -76,7 +146,7 @@ var targets: [PackageDescription.Target] = [
         name: "Extensions",
         dependencies: [
             .product(name: "SystemPackage", package: "swift-system"),
-            .product(name: "FilenameMatcher", package: "swift-filename-matcher"),
+            .target(name: "FilenameMatcher"),
         ],
         swiftSettings: swift6
     ),
@@ -93,6 +163,13 @@ var targets: [PackageDescription.Target] = [
         swiftSettings: swift6
     ),
     .target(name: "CStdio"),
+    .target(name: "CIndexStore"),
+    .target(
+        name: "IndexStore",
+        dependencies: [.target(name: "CIndexStore")],
+        exclude: ["LICENSE", "NOTICE"],
+        linkerSettings: indexStoreLinkerSettings
+    ),
     .target(name: "Logger", dependencies: [.target(name: "CStdio")], swiftSettings: swift6),
     .target(
         name: "PeripheryKit",
@@ -105,7 +182,7 @@ var targets: [PackageDescription.Target] = [
             .product(name: "SystemPackage", package: "swift-system"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "SwiftParser", package: "swift-syntax"),
-            .product(name: "FilenameMatcher", package: "swift-filename-matcher"),
+            .target(name: "FilenameMatcher"),
         ],
         swiftSettings: swift6
     ),
@@ -117,10 +194,10 @@ var targets: [PackageDescription.Target] = [
             .target(name: "Logger"),
             .target(name: "SourceGraph"),
             .target(name: "Shared"),
-            .product(name: "IndexStore", package: "swift-index-store"),
+            .target(name: "IndexStore"),
             .product(name: "AEXML", package: "AEXML"),
             .product(name: "SystemPackage", package: "swift-system"),
-            .product(name: "FilenameMatcher", package: "swift-filename-matcher"),
+            .target(name: "FilenameMatcher"),
         ],
         swiftSettings: swift6
     ),
@@ -191,10 +268,10 @@ var targets: [PackageDescription.Target] = [
             .target(name: "Shared"),
             .target(name: "SourceGraph"),
             .target(name: "SyntaxAnalysis"),
-            .product(name: "IndexStore", package: "swift-index-store", condition: .when(platforms: [.macOS])),
+            .target(name: "IndexStore", condition: .when(platforms: [.macOS])),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "SwiftParser", package: "swift-syntax"),
-            .product(name: "FilenameMatcher", package: "swift-filename-matcher"),
+            .target(name: "FilenameMatcher"),
             .product(name: "SystemPackage", package: "swift-system"),
         ]
     ),
@@ -214,6 +291,12 @@ var targets: [PackageDescription.Target] = [
         ]
     ),
     .testTarget(
+        name: "FilenameMatcherTests",
+        dependencies: [
+            .target(name: "FilenameMatcher"),
+        ]
+    ),
+    .testTarget(
         name: "SPMTests",
         dependencies: [
             .target(name: "TestShared"),
@@ -223,7 +306,7 @@ var targets: [PackageDescription.Target] = [
             .target(name: "ProjectDrivers"),
             .target(name: "Shared"),
             .target(name: "SourceGraph"),
-            .product(name: "IndexStore", package: "swift-index-store"),
+            .target(name: "IndexStore"),
             .product(name: "SystemPackage", package: "swift-system"),
         ],
         exclude: ["SPMHyphenatedProject", "SPMProject", "SPMProjectMacOS"]

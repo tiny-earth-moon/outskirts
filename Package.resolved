@@ -1,5 +1,5 @@
 {
-  "originHash" : "4e0c460415278671f940455b8595fe0075747893f265c5a2987ddcb5b4733dcd",
+  "originHash" : "3ffe584dbf621658a55f48bc3f98d9061a62ee11b3b84e9d08025c66e6a9a1a1",
   "pins" : [
     {
       "identity" : "aexml",
@@ -35,23 +35,6 @@
       "state" : {
         "revision" : "6a52f3251125d74daf04fcbd5e6f08a75d074382",
         "version" : "1.8.2"
-      }
-    },
-    {
-      "identity" : "swift-filename-matcher",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/tiny-earth-moon/swift-filename-matcher",
-      "state" : {
-        "revision" : "eef5ac0b6b3cdc64b3039b037bed2def8a1edaeb",
-        "version" : "2.0.1"
-      }
-    },
-    {
-      "identity" : "swift-index-store",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/tiny-earth-moon/swift-index-store",
-      "state" : {
-        "revision" : "ed1f232d33b8e03956af0f4206fbd30171a43138"
       }
     },
     {
