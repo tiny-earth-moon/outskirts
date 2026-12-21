@@ -43,6 +43,10 @@ class Outskirts < Formula
   depends_on xcode: "26.0"
 
   def install
+    # Swift Build (Xcode 27.3 and later) runs the C compiler with a reset environment, and Homebrew's
+    # compiler shims, set in CC and CXX, refuse to run without theirs: the toolchain's clang is used instead.
+    ENV.delete "CC"
+    ENV.delete "CXX"
     args = %w[--disable-sandbox -c release --product outskirts]
     # outskirts links @rpath/libIndexStore.dylib and the vendored IndexStore target only adds the building
     # Xcode to the rpath, e.g. /Applications/Xcode_27.3.app on a CI runner. A bottle must find

@@ -1,3 +1,11 @@
+## 3.34.5 (2026-12-21)
+
+3.34.5 builds with Homebrew under Xcode 27.3. 3.34.4 was not tagged: its bottle for macOS 27 did not build, and its changes, listed below, ship in 3.34.5. Scan results are the same as 3.34.4.
+
+##### Bug Fixes
+
+- The Homebrew formula builds under Xcode 27.3: Swift Build runs the C compiler with a reset environment, which Homebrew's compiler shims refuse, so the formula no longer passes them through `CC` and `CXX`. This fixes the bottle for macOS 27 and `brew reinstall --build-from-source outskirts`.
+
 ## 3.34.4 (2026-12-21)
 
 3.34.4 reports more unused code: types kept alive only by their own protocol witnesses or by the `where` clause of a constrained extension, enum cases retained through a typealias outside the inheritance clause, and class initializers that can be removed. Projects with such code get new results; nothing else changes.

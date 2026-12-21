@@ -12,7 +12,8 @@ Issues carry a priority label, from `P1` (first) to `P3`.
 
 Recent releases, newest first:
 
-- **3.34.4** (2026-12-21): more unused code reported: types kept alive only by their protocol witnesses or a constrained extension's `where` clause, enum cases behind a typealias, removable sole initializers.
+- **3.34.5** (2026-12-21): builds with Homebrew under Xcode 27.3; ships the changes of 3.34.4, which was not tagged.
+- **3.34.4** (2026-12-21, not tagged): more unused code reported: types kept alive only by their protocol witnesses or a constrained extension's `where` clause, enum cases behind a typealias, removable sole initializers.
 - **3.34.3** (2026-12-18): App Intents String Catalog keys with interpolated parameters; path globs fixed for some file names; no dependency on a fork left.
 - **3.34.2** (2026-12-17): files and relative paths matched for a project reached through a symbolic link; a Tuist section in "Getting started".
 - **3.34.1** (2026-12-16): Swift package scans refuse an unindexed configuration before building and `--print-commands` shows the index store they read; every variant without an index store is named; `fix --kind imports` announces its verification build; no format 1 warning for an empty configuration file.
