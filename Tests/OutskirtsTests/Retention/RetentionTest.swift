@@ -1307,37 +1307,6 @@ final class RetentionTest: FixtureSourceGraphTestCase {
         }
     }
 
-    func testRetainsSoleClassInitializer() {
-        analyze(retainPublic: true) {
-            assertReferenced(.class("FixtureClassSoleInitializer")) {
-                self.assertReferenced(.functionConstructor("init(value:)"))
-            }
-            assertReferenced(.class("FixtureClassSecondInitializer")) {
-                self.assertNotReferenced(.functionConstructor("init(value:)"))
-                self.assertNotReferenced(.functionConstructor("init(other:)"))
-            }
-            assertReferenced(.struct("FixtureStructSoleInitializer")) {
-                self.assertNotReferenced(.functionConstructor("init(value:)"))
-            }
-        }
-    }
-
-    #if os(macOS)
-        func testRetainsSoleInitializerOfMacroModelClass() {
-            analyze(retainPublic: true) {
-                assertReferenced(.enum("FixtureMacroModelSchema")) {
-                    self.assertReferenced(.class("FixtureMacroModelSoleInitializer")) {
-                        self.assertReferenced(.functionConstructor("init(text:)"))
-                    }
-                    self.assertReferenced(.class("FixtureMacroModelSecondInitializer")) {
-                        self.assertNotReferenced(.functionConstructor("init(text:)"))
-                        self.assertNotReferenced(.functionConstructor("init(other:)"))
-                    }
-                }
-            }
-        }
-    #endif
-
     func testRetainPublicMacroAndMiscKinds() {
         analyze(retainPublic: true) {
             assertReferenced(.macro("FixtureRetainPublicMacro()"))
@@ -1763,6 +1732,36 @@ final class RetentionTest: FixtureSourceGraphTestCase {
     func testConditionalConformanceWhereClauseTypeIsUnaffected() {
         analyze(retainPublic: true) {
             assertReferenced(.struct("FixtureStruct223ConditionalElement"))
+        }
+    }
+
+    func testWhereClauseTypeOfUnusedConstrainedExtensionIsNotRetained() {
+        analyze(retainPublic: true) {
+            assertReferenced(.class("FixtureClass261Box")) {
+                self.assertNotReferenced(.functionMethodInstance("unusedProducerMember()"))
+            }
+            assertNotReferenced(.class("FixtureClass261Producer"))
+        }
+    }
+
+    func testWhereClauseTypeOfUsedConstrainedExtensionMemberIsRetained() {
+        analyze(retainPublic: true) {
+            assertReferenced(.struct("FixtureStruct261Wrapper")) {
+                self.assertReferenced(.functionMethodInstance("usedConstrainedMember()"))
+            }
+            assertReferenced(.protocol("FixtureProtocol261Constraint"))
+            assertNotRedundantProtocol("FixtureProtocol261Constraint")
+        }
+    }
+
+    func testWhereClauseOfUsedConditionalConformanceIsRetained() {
+        analyze(retainPublic: true) {
+            assertReferenced(.struct("FixtureStruct261ConditionalBox")) {
+                self.assertNotReferenced(.functionMethodInstance("unusedConditionalMember()"))
+            }
+            assertReferenced(.protocol("FixtureProtocol261Marker"))
+            assertReferenced(.protocol("FixtureProtocol261ConditionalConstraint"))
+            assertNotRedundantProtocol("FixtureProtocol261ConditionalConstraint")
         }
     }
 

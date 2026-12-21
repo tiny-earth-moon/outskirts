@@ -27,3 +27,13 @@ public struct FixtureStructSoleInitializer {
         self.value = value
     }
 }
+
+public class FixtureClassSoleInitializerObserved {
+    var value: Int {
+        didSet {}
+    }
+
+    init(value: Int) {
+        self.value = value
+    }
+}

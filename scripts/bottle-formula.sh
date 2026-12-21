@@ -45,7 +45,7 @@ class Outskirts < Formula
   def install
     args = %w[--disable-sandbox -c release --product outskirts]
     # outskirts links @rpath/libIndexStore.dylib and the vendored IndexStore target only adds the building
-    # Xcode to the rpath, e.g. /Applications/Xcode_27.2.app on a CI runner. A bottle must find
+    # Xcode to the rpath, e.g. /Applications/Xcode_27.3.app on a CI runner. A bottle must find
     # the library on the user's machine: the default Xcode location first, then the Command Line
     # Tools, which homebrew-core's periphery formula also relies on.
     if build.bottle?

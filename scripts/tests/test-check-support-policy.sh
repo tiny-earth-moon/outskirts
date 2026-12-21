@@ -52,7 +52,7 @@ mutate "minimum Swift changed in code only" Sources/Shared/SwiftVersion.swift '"
 mutate "minimum Swift changed in support.json only" support.json '"6.1.2"' '"6.2"'
 mutate "swift-tools-version changed" Package.swift 'swift-tools-version:6.0' 'swift-tools-version:6.1'
 mutate "macOS platform changed" Package.swift '.macOS(.v15)' '.macOS(.v14)'
-mutate "Xcode changed in test.yml" .github/workflows/test.yml 'Xcode_27.2.app' 'Xcode_27.3.app'
+mutate "Xcode changed in test.yml" .github/workflows/test.yml 'Xcode_27.3.app' 'Xcode_27.4.app'
 mutate "Linux container changed" .github/workflows/test.yml 'swift:6.1-noble' 'swift:6.2-noble'
 mutate "bottle tag removed" .github/workflows/bottle.yml 'arm64_golden_gate arm64_tahoe arm64_sequoia' 'arm64_golden_gate arm64_tahoe'
 mutate "README requirements changed" README.md 'Swift 6.1.2 or later' 'Swift 6.1 or later'

@@ -279,8 +279,13 @@ public final class Declaration {
     public var immediateInheritedTypeReferences: Set<Reference> {
         let superclassReferences = related.filter { [.class, .struct, .protocol].contains($0.declarationKind) }
 
-        // Inherited typealiases are References instead of a Related.
-        let typealiasReferences = references.filter { $0.declarationKind == .typealias }
+        // Inherited typealiases are References instead of a Related. A type also holds references to typealiases it
+        // does not inherit, e.g. in a generic constraint or in code expanded from one of its macros, so only those
+        // written in its inheritance clause count, besides the aliased type of a typealias.
+        let typealiasReferences = references.filter {
+            $0.declarationKind == .typealias &&
+                (kind == .typealias || [.conformedType, .inheritedType, .refinedProtocolType].contains($0.role))
+        }
         return superclassReferences.union(typealiasReferences)
     }
 

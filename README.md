@@ -175,4 +175,4 @@ Bug reports with a minimal project and pull requests are welcome, see [CONTRIBUT
 
 ## Credits
 
-Periphery is the work of [Ian Leitch](https://github.com/ileitch) ([peripheryapp/periphery](https://github.com/peripheryapp/periphery), archived, MIT license). This fork is maintained by [tiny-earth-moon](https://github.com/tiny-earth-moon) since 2026-10-25 and renamed outskirts in 3.16.0 (2026-11). The original copyright notice is kept in [LICENSE.md](LICENSE.md). External contributions and the sibling fork [agoodkind/periphery](https://github.com/agoodkind/periphery) are credited on the [credits page](https://outskirts.dev/docs/credits/).
+Periphery is the work of [Ian Leitch](https://github.com/ileitch) ([peripheryapp/periphery](https://github.com/peripheryapp/periphery), archived, MIT license). This fork is maintained by [tiny-earth-moon](https://github.com/tiny-earth-moon) since 2026-10-25 and renamed outskirts in 3.16.0 (2026-11). The original copyright notice is kept in [LICENSE.md](LICENSE.md). External contributions are credited on the [credits page](https://outskirts.dev/docs/credits/).

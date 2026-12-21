@@ -14,6 +14,12 @@ final class UsedDeclarationMarker: SourceGraphMutator {
         case withoutPublicRetention
     }
 
+    private struct DeferredWitness {
+        let witness: Declaration
+        let reference: Reference
+        let requirement: Declaration
+    }
+
     private static let previewableProtocolUsrs: Set<String> = [
         "s:7SwiftUI4ViewP",
         "s:7SwiftUI6WidgetP",
@@ -32,6 +38,9 @@ final class UsedDeclarationMarker: SourceGraphMutator {
     private let reportsTestOnly: Bool
     private var nonTestUsedDeclarations: Set<Declaration> = []
     private var usedWithoutPublicRetention: Set<Declaration> = []
+    /// Per pass, the witnesses reached from a used protocol requirement while their conforming type was not used yet,
+    /// keyed by that type: they become used with it, so that a type alive only through its own witnesses stays unused.
+    private var deferredWitnesses: [Pass: [Declaration: [DeferredWitness]]] = [:]
 
     init(graph: SourceGraph, configuration: Configuration, swiftVersion _: SwiftVersion) {
         self.graph = graph
@@ -113,8 +122,20 @@ final class UsedDeclarationMarker: SourceGraphMutator {
             for source in graph.withVariantTwins(declaration) {
                 markUsed(source, in: pass)
 
+                for deferred in deferredWitnesses[pass]?.removeValue(forKey: source) ?? [] {
+                    if pass == .full {
+                        graph.recordUsePredecessor(.reference(deferred.reference, from: deferred.requirement), for: deferred.witness)
+                    }
+                    pending.append(deferred.witness)
+                }
+
                 for reference in [source.references, source.related].joined() where follows(reference, in: pass) {
                     if let referenced = graph.declaration(withUsr: reference.usr), !isUsed(referenced, in: pass) {
+                        if let conformer = unusedConformer(of: referenced, through: reference, from: source, in: pass) {
+                            deferredWitnesses[pass, default: [:]][conformer, default: []]
+                                .append(DeferredWitness(witness: referenced, reference: reference, requirement: source))
+                            continue
+                        }
                         if pass == .full {
                             graph.recordUsePredecessor(.reference(reference, from: source), for: referenced)
                         }
@@ -123,6 +144,24 @@ final class UsedDeclarationMarker: SourceGraphMutator {
                 }
             }
         }
+    }
+
+    /// The conforming type of the witness, when the reference goes from a protocol requirement to a witness declared in a
+    /// type of the graph that the pass has not reached yet.
+    private func unusedConformer(
+        of witness: Declaration,
+        through reference: Reference,
+        from requirement: Declaration,
+        in pass: Pass
+    ) -> Declaration? {
+        guard reference.kind == .related,
+              requirement.parent?.kind == .protocol,
+              let conformer = witness.parent,
+              [.class, .struct, .enum].contains(conformer.kind),
+              !isUsed(conformer, in: pass)
+        else { return nil }
+
+        return conformer
     }
 
     private func isUsed(_ declaration: Declaration, in pass: Pass) -> Bool {
@@ -350,9 +389,19 @@ final class UsedDeclarationMarker: SourceGraphMutator {
             for source in graph.withVariantTwins(declaration) {
                 graph.markUsed(source)
 
+                for deferred in deferredWitnesses[.full]?.removeValue(forKey: source) ?? [] {
+                    graph.recordUsePredecessor(.reference(deferred.reference, from: deferred.requirement), for: deferred.witness)
+                    queue.append(deferred.witness)
+                }
+
                 let references = [source.references, source.related].joined().sorted { $0.location < $1.location }
                 for reference in references {
                     if let referenced = graph.declaration(withUsr: reference.usr), !graph.isUsed(referenced) {
+                        if let conformer = unusedConformer(of: referenced, through: reference, from: source, in: .full) {
+                            deferredWitnesses[.full, default: [:]][conformer, default: []]
+                                .append(DeferredWitness(witness: referenced, reference: reference, requirement: source))
+                            continue
+                        }
                         graph.recordUsePredecessor(.reference(reference, from: source), for: referenced)
                         queue.append(referenced)
                     }

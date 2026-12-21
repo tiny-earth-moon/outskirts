@@ -60,7 +60,9 @@ struct SwiftDeclarationMetadataApplier {
                 if result.inheritedTypeLocations.contains(ref.location) {
                     if decl.kind.isConformableKind, ref.declarationKind == .protocol {
                         ref.role = .conformedType
-                    } else if decl.kind == .protocol, ref.declarationKind == .protocol {
+                    } else if decl.kind.isConformableKind, decl.kind != .class, ref.declarationKind == .typealias {
+                        ref.role = .conformedType
+                    } else if decl.kind == .protocol, [.protocol, .typealias].contains(ref.declarationKind) {
                         ref.role = .refinedProtocolType
                     } else if decl.kind == .class || decl.kind == .associatedtype {
                         ref.role = .inheritedType

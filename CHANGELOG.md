@@ -1,3 +1,18 @@
+## 3.34.4 (2026-12-21)
+
+3.34.4 reports more unused code: types kept alive only by their own protocol witnesses or by the `where` clause of a constrained extension, enum cases retained through a typealias outside the inheritance clause, and class initializers that can be removed. Projects with such code get new results; nothing else changes.
+
+##### Bug Fixes
+
+- A typealias that a type references outside its inheritance clause (a generic constraint, a `where` clause, code expanded from a macro) no longer counts as an inherited type: an enum no longer looks `Decodable` through it, so its unused cases are reported. A public typealias in a public protocol's inheritance clause is no longer reported as redundant `public`.
+- The only initializer of a class is retained only when the class declares an instance stored property without a default value, and never when it is a `convenience` initializer. Other sole initializers are reported when unused.
+- The `where` clause of a constrained extension (`extension Box where Value == Payload`) no longer keeps the types it names alive by itself: they count as used only through a used member of the extension. An extension that declares a conformance is unchanged.
+- A protocol witness no longer keeps its own type alive: when a used requirement is implemented by a class, struct or enum that is never used, the witness is followed only once its type is used, so the type and what only its witnesses reference are reported. With `report_test_only`, code referenced only by the witnesses of a type created only in tests is reported as test-only.
+
+##### Enhancements
+
+- The Homebrew bottle for macOS 27 is built with Xcode 27.3.
+
 ## 3.34.3 (2026-12-18)
 
 3.34.3 reads the String Catalog keys of App Intents with interpolated parameters, and fixes how path globs match some file names. outskirts no longer depends on any fork: the index store and glob matching code now ships in the package, so building from source no longer fetches them. Scan results are otherwise unchanged.

@@ -82,6 +82,36 @@ final class EnumCaseRetentionTest: FixtureSourceGraphTestCase {
         }
     }
 
+    func testRetainsCasesOfEnumDecodableThroughTypealias() {
+        analyze(retainPublic: true) {
+            assertReferenced(.enum("FixtureMultilineCodableEnum")) {
+                self.assertReferenced(.enumelement("first"))
+                self.assertReferenced(.enumelement("second"))
+            }
+            assertReferenced(.enum("FixtureCodableInExtensionEnum")) {
+                self.assertReferenced(.enumelement("first"))
+                self.assertReferenced(.enumelement("second"))
+            }
+            assertReferenced(.enum("FixtureCodableAliasEnum")) {
+                self.assertReferenced(.enumelement("first"))
+                self.assertReferenced(.enumelement("second"))
+            }
+        }
+    }
+
+    func testIgnoresDecodableTypealiasOutsideInheritanceClause() {
+        analyze(retainPublic: true) {
+            assertReferenced(.enum("FixtureCodableConstrainedEnum")) {
+                self.assertNotReferenced(.enumelement("first(_:)"))
+                self.assertNotReferenced(.enumelement("second"))
+            }
+            assertReferenced(.enum("FixtureCodableWhereClauseEnum")) {
+                self.assertNotReferenced(.enumelement("first(_:)"))
+                self.assertNotReferenced(.enumelement("second"))
+            }
+        }
+    }
+
     func testRetainsEnumCasesWitnessingStaticRequirements() {
         analyze(retainPublic: true) {
             assertReferenced(.enum("FixtureThemeEnum")) {

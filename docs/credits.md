@@ -1,5 +1,5 @@
 ---
-description: outskirts continues Periphery, created by Ian Leitch. Attribution, external contributions taken into this fork, and the sibling fork.
+description: outskirts continues Periphery, created by Ian Leitch. Attribution, and external contributions taken into this fork.
 ---
 
 # Credits
@@ -30,6 +30,6 @@ Changes from other people taken in since 3.8.1, with the original author kept in
 | CSV output: Modifiers and Attributes columns swapped back, fields quoted per RFC 4180 | Badri Vishal Pandey | [#216](https://github.com/tiny-earth-moon/outskirts/pull/216) (575c79d3b) | 3.13.2 |
 | String Catalog keys of App Intents with interpolated parameters (`${name}`, `${applicationName}`) | Snesnopic | [#438](https://github.com/tiny-earth-moon/outskirts/pull/438) (6abcfd75), our [#437](https://github.com/tiny-earth-moon/outskirts/issues/437) | 3.34.3 |
 
-## Sibling fork
+## Alex Goodkind's fork
 
-[agoodkind/periphery](https://github.com/agoodkind/periphery) (the "Forever Free Fork") was forked from the original in August 2026. Anything we take from it is tracked in issues #117 to #123 and credited here, one table row per import (fix, author, original commit).
+[agoodkind/periphery](https://github.com/agoodkind/periphery) was forked from the original in August 2026. The changes taken from it are tracked in issues #117 to #123 and listed in the table above, one row per import (fix, author, original commit).

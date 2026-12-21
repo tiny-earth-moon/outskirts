@@ -45,6 +45,6 @@ The [changelog](../CHANGELOG.md) lists every change, version by version.
 
 ## Relationship with Periphery
 
-Periphery was created by [Ian Leitch](https://github.com/ileitch), whom we thank for years of excellent work and for keeping the project open source. See [Credits](credits.md) for the full attribution, including the sibling fork [agoodkind/periphery](https://github.com/agoodkind/periphery).
+Periphery was created by [Ian Leitch](https://github.com/ileitch), whom we thank for years of excellent work and for keeping the project open source. See [Credits](credits.md) for the full attribution.
 
 This fork is not affiliated with, nor endorsed by, the original author. The `periphery` name is kept as an alias and for the configuration file and comment commands for compatibility; it is not a claim on the Periphery brand.

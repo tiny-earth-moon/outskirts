@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 jobs:
   macos:
-    name: macOS (Xcode 27.2)
+    name: macOS (Xcode 27.3)
     # The `xcode-27` runner image is a GitHub preview image (runner-images#14404).
     # The "@State macro" retention tests are only conclusive under Xcode 27;
     # on an older Xcode they would not exercise the behaviour they guard.
@@ -22,8 +22,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Select Xcode 27.2
-        run: sudo xcode-select -s /Applications/Xcode_27.2.app
+      - name: Select Xcode 27.3
+        run: sudo xcode-select -s /Applications/Xcode_27.3.app
       - uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
         env:
           MISE_LOCKED: 1
@@ -39,9 +39,9 @@ jobs:
           path: |
             .build/checkouts
             .build/repositories
-          key: ${{ runner.os }}-outskirts-xcode-27.2-spm-${{ hashFiles('Package.swift', 'Package.resolved') }}
+          key: ${{ runner.os }}-outskirts-xcode-27.3-spm-${{ hashFiles('Package.swift', 'Package.resolved') }}
           restore-keys: |
-            ${{ runner.os }}-outskirts-xcode-27.2-spm-
+            ${{ runner.os }}-outskirts-xcode-27.3-spm-
       - name: Build
         run: swift build
       # Blocking self-scan with .outskirts.yml: any new unused code fails the job. It also builds the test targets,
