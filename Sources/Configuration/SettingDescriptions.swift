@@ -72,6 +72,7 @@ extension Configuration {
         "changed_since": "Report only the results in files that changed since this git ref: committed since its merge base with HEAD, uncommitted or untracked (command line: --changed-since). The whole project is still analysed.",
         "changed_lines": "With changed_since, report only the results on changed lines.",
         "json_package_manifest_path": "Package manifest as JSON (from 'swift package describe --type json', or written by hand).",
+        "include_local_packages": "Local packages of a Swift package to scan although they are outside its directory, by path relative to the project root, e.g. '../Shared'. Each one is included alone, not the packages it depends on. A path that is not a local package of the build is an error.",
         "cache_max_age_days": "Age in days after which unused Xcode build caches are evicted at the end of a scan; 0 disables the age rule. Caches of projects that no longer exist are always evicted.",
         "cache_max_size_gb": "Total size in gigabytes above which the least recently used Xcode build caches are evicted at the end of a scan; 0 disables the limit.",
         "baseline": "Baseline file whose entries are hidden from the results.",

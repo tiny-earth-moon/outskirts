@@ -78,6 +78,7 @@ enum ConfigurationKeyMapping {
         ("skip_schemes_validation", value(.project, "skip_schemes_validation")),
         ("xcode_list_arguments", value(.project, "xcode_list_arguments")),
         ("json_package_manifest_path", value(.project, "package_manifest")),
+        ("include_local_packages", value(.project, "include_local_packages")),
         ("generic_project_config", value(.project, "generic_config")),
     ]
 

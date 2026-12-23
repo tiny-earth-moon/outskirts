@@ -182,6 +182,7 @@ struct ScanCommand: ParsableCommand {
         configuration.apply(\.$retainEquatableProperties, retentionOptions.retainEquatableProperties)
         configuration.apply(\.$retainHashableProperties, retentionOptions.retainHashableProperties)
         configuration.apply(\.$jsonPackageManifestPath, projectOptions.jsonPackageManifestPath)
+        configuration.apply(\.$includeLocalPackages, given(projectOptions.includeLocalPackages))
         configuration.apply(\.$baseline, baselineOptions.baseline)
         configuration.apply(\.$writeBaseline, baselineOptions.writeBaseline)
         configuration.apply(\.$pruneBaseline, baselineOptions.pruneBaseline)

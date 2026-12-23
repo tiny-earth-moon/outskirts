@@ -29,6 +29,9 @@ struct ProjectOptions: ParsableArguments {
     @Option(help: "JSON package manifest path (obtained using `swift package describe --type json` or manually). A relative path is resolved from '--project-root'", completion: .file())
     var jsonPackageManifestPath: FilePath?
 
+    @Option(parsing: .upToNextOption, help: "Local packages of a Swift package to scan although they are outside its directory, e.g. '../Shared', each one alone. Relative paths are resolved from '--project-root'", completion: .directory)
+    var includeLocalPackages: [FilePath] = defaultConfiguration.$includeLocalPackages.defaultValue
+
     @Option(help: "Project configuration for non-Apple build systems. A relative path is resolved from '--project-root'", completion: .file())
     var genericProjectConfig: FilePath?
 }

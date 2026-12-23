@@ -187,7 +187,7 @@ extension SPMProjectDriver: ProjectDriver {
     static func scratchPath(containing indexStorePath: FilePath) -> FilePath? {
         var directory = indexStorePath.lexicallyNormalized()
         while true {
-            for candidate in [directory, directory.appending("SourcePackages")] where candidate.appending("workspace-state.json").exists {
+            for candidate in [directory, directory.appending("SourcePackages")] where candidate.appending(SPMWorkspaceState.fileName).exists {
                 return candidate
             }
             let parent = directory.removingLastComponent()
@@ -203,16 +203,19 @@ extension SPMProjectDriver: ProjectDriver {
     /// its symbolic links. A scratch path holding the package is never left out. Each path
     /// is given as written and with its symbolic links resolved, as index units may name the files either way. The
     /// warnings name each index store whose scratch path is unknown, and each scratch path holding the package.
-    func scratchPaths(indexStorePaths: Set<FilePath>) throws -> (paths: Set<FilePath>, warnings: [String]) {
+    /// `all`: every scratch path found, as written, those holding the package included. `mayHaveLocalPackages`: whether
+    /// the warnings mention the local packages, which are not known without the scratch path.
+    func scratchPaths(indexStorePaths: Set<FilePath>, mayHaveLocalPackages: Bool) throws -> (paths: Set<FilePath>, all: Set<FilePath>, warnings: [String]) {
         var warnings: [String] = []
+        let localPackages = mayHaveLocalPackages ? "of the local packages outside the root package, and " : ""
         let scratchPaths: Set<FilePath> = if readsVariantIndexStores {
             try builds().compactMapSet(\.scratchPath)
         } else if configuration.indexStorePath.isEmpty {
             [Self.scratchPath(configured: Self.splitScratchPath(configuration.buildArguments).scratchPath, packagePath: pkg.path)]
         } else {
             indexStorePaths.sorted { $0.string < $1.string }.compactMapSet { indexStorePath in
-                guard let scratchPath = Self.scratchPath(containing: indexStorePath) ?? Self.resolvingSymlinks(indexStorePath).flatMap(Self.scratchPath(containing:)) else {
-                    warnings.append("Cannot find the SwiftPM scratch path of the index store '\(indexStorePath)': no directory above it holds a 'workspace-state.json'. The sources of the dependencies checked out in a scratch path that is not named '.build' are scanned as the package's own; leave them out with 'index_exclude'.")
+                guard let scratchPath = Self.scratchPath(containing: indexStorePath) ?? indexStorePath.resolvingSymlinks().flatMap(Self.scratchPath(containing:)) else {
+                    warnings.append("Cannot find the SwiftPM scratch path of the index store '\(indexStorePath)': no directory above it holds a '\(SPMWorkspaceState.fileName)'. The sources \(localPackages)of the dependencies checked out in a scratch path that is not named '.build' are scanned as the package's own; leave them out with 'index_exclude'.")
                     return nil
                 }
 
@@ -228,18 +231,48 @@ extension SPMProjectDriver: ProjectDriver {
             }
 
             result.insert(scratchPath)
-            if let resolved = Self.resolvingSymlinks(scratchPath), resolved != scratchPath {
+            if let resolved = scratchPath.resolvingSymlinks(), resolved != scratchPath {
                 result.insert(resolved)
             }
         }
-        return (paths, warnings)
+        return (paths, scratchPaths, warnings)
     }
 
-    private static func resolvingSymlinks(_ path: FilePath) -> FilePath? {
-        guard let resolved = realpath(path.string, nil) else { return nil }
+    /// The local packages of the builds in `scratchPaths`, read from the state SwiftPM keeps there: it describes the
+    /// build whose index the scan reads, without resolving the dependencies again. The warnings tell which of them are
+    /// not known, unless the package has none (`mayHaveLocalPackages`).
+    /// - Throws: When `include_local_packages` names a path that none of the states has.
+    func localPackages(scratchPaths: Set<FilePath>, mayHaveLocalPackages: Bool) throws -> (packages: LocalPackages, warnings: [String]) {
+        let states = scratchPaths.sorted { $0.string < $1.string }.map { SPMWorkspaceState(scratchPath: $0) }
+        let packages = states.flatMapSet(\.localPackages)
+        let problems = states.flatMap(\.problems)
+        let included = try includedLocalPackages(among: packages, problems: scratchPaths.isEmpty ? ["the scratch path of the index store is unknown"] : problems)
+        let localPackages = LocalPackages(root: pkg.path, packages: packages, included: included)
+        guard mayHaveLocalPackages else { return (localPackages, []) }
 
-        defer { free(resolved) }
-        return FilePath(String(cString: resolved))
+        let warnings = problems.map {
+            "Some local packages of the build are unknown: \($0). Those outside the root package are scanned as the package's own; leave them out with 'index_exclude'."
+        }
+        return (localPackages, warnings)
+    }
+
+    /// The paths of `include_local_packages`, absolute. A package under the root package is accepted, although it is
+    /// scanned anyway. `problems`: why some local packages of the build are not known.
+    private func includedLocalPackages(among packages: Set<FilePath>, problems: [String]) throws -> Set<FilePath> {
+        let known = packages.flatMapSet { LocalPackages.spellings(of: $0) }
+        let included = configuration.includeLocalPackages.map { (given: $0, path: FilePath.makeAbsolute($0, relativeTo: pkg.path)) }
+        let unknown = included.filter { LocalPackages.spellings(of: $0.path).isDisjoint(with: known) }.map(\.given)
+        guard !unknown.isEmpty else { return included.mapSet(\.path) }
+        guard problems.isEmpty else {
+            throw PeripheryError.usageError("'include_local_packages' names \(Self.quotedList(unknown)), which cannot be checked, as some local packages of the build are unknown: \(problems.joined(separator: "; ")). Build the package again, or remove the entry.")
+        }
+
+        let existing = packages.isEmpty ? "none" : Self.quotedList(packages.sorted { $0.string < $1.string })
+        throw PeripheryError.usageError("'include_local_packages' names \(Self.quotedList(unknown)), not found among the local packages of the build. Existing local packages: \(existing).")
+    }
+
+    private static func quotedList(_ paths: [FilePath]) -> String {
+        paths.map { "'\($0)'" }.joined(separator: ", ")
     }
 
     /// The last scratch path of `arguments`, given by `--scratch-path` or its older name `--build-path`, and the other
@@ -314,11 +347,15 @@ extension SPMProjectDriver: ProjectDriver {
         let description = try pkg.load()
 
         let excludedTargets = excludedTargets(of: description)
-        let (scratchPaths, scratchPathWarnings) = try scratchPaths(indexStorePaths: indexStorePaths)
-        for warning in scratchPathWarnings {
+        let (scratchPaths, allScratchPaths, scratchPathWarnings) = try scratchPaths(indexStorePaths: indexStorePaths, mayHaveLocalPackages: description.mayHaveLocalPackages)
+        let (localPackages, localPackageWarnings) = try localPackages(scratchPaths: allScratchPaths, mayHaveLocalPackages: description.mayHaveLocalPackages)
+        for warning in scratchPathWarnings + localPackageWarnings {
             logger.warn(warning)
         }
         logger.debug("Leaving out the scratch paths \(scratchPaths.map(\.string).sorted())")
+        if !localPackages.outside.isEmpty {
+            logger.debug("Leaving out the local packages outside the root package \(localPackages.outside.map(\.string).sorted())")
+        }
         warnUnmatchedExcludedTargets(configuration.excludeTargets, targets: description.targets.flatMap { [$0.name, $0.c99name].compactMap(\.self) }, logger: logger)
         let xibPaths = projectFiles(of: .interfaceBuilder, from: description)
         let xcDataModelPaths = projectFiles(of: .xcDataModel, from: description)
@@ -329,6 +366,7 @@ extension SPMProjectDriver: ProjectDriver {
             excludedModules: excludedTargets.mapSet(\.moduleName),
             testModules: Self.testModules(of: description),
             buildDirectories: scratchPaths,
+            localPackages: localPackages,
             scanInputs: ScanInputs(
                 sourceFiles: Set(expectedSourceFiles.values.joined()),
                 resources: xibPaths.union(xcDataModelPaths).union(xcStringsPaths),

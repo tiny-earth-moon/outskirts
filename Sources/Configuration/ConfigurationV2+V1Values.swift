@@ -40,6 +40,7 @@ extension ProjectSectionV2 {
         case .skipSchemesValidation: skipSchemesValidation
         case .xcodeListArguments: xcodeListArguments
         case .packageManifest: packageManifest
+        case .includeLocalPackages: includeLocalPackages
         case .genericConfig: genericConfig
         }
     }

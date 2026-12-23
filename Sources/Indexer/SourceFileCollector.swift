@@ -33,6 +33,7 @@ public struct SourceFileCollector {
     private let excludedModules: Set<String>
     private let testModules: Set<String>
     private let buildDirectories: Set<FilePath>
+    private let localPackages: LocalPackages
     private let storeModules: [FilePath: Set<String>]
     private let scanInputs: ScanInputs
     private let logger: ContextualLogger
@@ -41,15 +42,17 @@ public struct SourceFileCollector {
     /// `excludedModules`: the modules of the targets the driver leaves out, which index units name; the names of
     /// `exclude_targets` are left out as module names too. `testModules`: the modules of the test targets, whose own
     /// source files are marked as test files. `buildDirectories`: the directories the build writes to, such as the
-    /// scratch path of a Swift package, whose files are left out as `index_exclude` leaves files out. `storeModules`:
-    /// for an index store with an entry, only the units of these modules are read, such as the test targets of a local
-    /// Swift package from its SwiftPM index store. `scanInputs`: with `index_built_from`, only the changes to these files
-    /// can make the results out of date.
+    /// scratch path of a Swift package, whose files are left out as `index_exclude` leaves files out. `localPackages`:
+    /// the local packages of a Swift package, those outside it being left out the same way. `storeModules`: for an index
+    /// store with an entry, only the units of these modules are read, such as the test targets of a local Swift package
+    /// from its SwiftPM index store. `scanInputs`: with `index_built_from`, only the changes to these files can make the
+    /// results out of date.
     public init(
         indexStorePaths: Set<FilePath>,
         excludedModules: Set<String>,
         testModules: Set<String> = [],
         buildDirectories: Set<FilePath> = [],
+        localPackages: LocalPackages = LocalPackages(),
         storeModules: [FilePath: Set<String>] = [:],
         scanInputs: ScanInputs,
         logger: ContextualLogger,
@@ -59,6 +62,7 @@ public struct SourceFileCollector {
         self.excludedModules = excludedModules
         self.testModules = testModules
         self.buildDirectories = buildDirectories
+        self.localPackages = localPackages
         self.storeModules = storeModules
         self.scanInputs = scanInputs
         self.logger = logger
@@ -75,6 +79,7 @@ public struct SourceFileCollector {
         let freshness = try configuration.indexBuiltFrom.map { try GitIndexFreshness.read(revision: $0, in: projectRoot) }
         let judgesByGit = freshness != nil
         let buildDirectories = buildDirectories
+        let localPackages = localPackages
         let storeModules = storeModules
 
         let storeResults = try JobPool(jobs: Array(indexStorePaths))
@@ -102,7 +107,7 @@ public struct SourceFileCollector {
                         mainFiles.append(file)
                     }
 
-                    if !configuration.isIndexExcluded(file, buildDirectories: buildDirectories) {
+                    if !configuration.isIndexExcluded(file, buildDirectories: buildDirectories, localPackages: localPackages) {
                         guard file.exists else {
                             logger.debug("Source file does not exist: \(file.string)")
                             if judgesByGit, !excludedTargets.contains(unit.moduleName) {
@@ -121,7 +126,7 @@ public struct SourceFileCollector {
 
                     if file.exists {
                         hasIgnoredUnit = true
-                        if configuration.isIndexExcludedByPattern(file, buildDirectories: buildDirectories) {
+                        if configuration.isIndexExcludedByPattern(file, buildDirectories: buildDirectories, localPackages: localPackages) {
                             indexExcludedModules.insert(unit.moduleName)
                         }
                     }
@@ -442,7 +447,7 @@ public struct SourceFileCollector {
             indexed: Set(storeResults.flatMap(\.mainFiles)),
             in: projectRoot,
             inputs: scanInputs,
-            isExcluded: { configuration.isIndexExcluded($0, buildDirectories: buildDirectories) }
+            isExcluded: { configuration.isIndexExcluded($0, buildDirectories: buildDirectories, localPackages: localPackages) }
         )
         logger.debug("index freshness: git \(freshness.revision), \(freshness.changed.count) files changed, \(filesJudgedByDate) files outside the repository checked by date")
 

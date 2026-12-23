@@ -99,12 +99,12 @@ final class XcodebuildBuildProjectTest: XCTestCase {
             try xcodebuild.derivedDataPath(for: ProjectStub(), schemes: Array(Self.variantSchemes), buildArguments: arguments)
         }
 
-        /// The command 3.27 runs to build a scheme with these build arguments.
+        /// The command that builds a scheme with these build arguments, which do not set the code coverage.
         private func expectedCommand(scheme: String, xcodebuild: Xcodebuild, arguments: [String]) throws -> [String] {
             try [
                 "xcodebuild", "-project", "/tmp/Sample/Sample.xcodeproj", "-scheme", scheme, "-parallelizeTargets",
                 "-derivedDataPath", derivedDataPath(xcodebuild, arguments: arguments).string,
-                "-quiet", "build-for-testing", "CODE_SIGNING_ALLOWED=NO", "ENABLE_BITCODE=NO", "DEBUG_INFORMATION_FORMAT=dwarf",
+                "-enableCodeCoverage", "NO", "-quiet", "build-for-testing", "CODE_SIGNING_ALLOWED=NO", "ENABLE_BITCODE=NO", "DEBUG_INFORMATION_FORMAT=dwarf",
                 "COMPILER_INDEX_STORE_ENABLE=YES", "INDEX_ENABLE_DATA_STORE=YES",
             ] + arguments
         }
@@ -151,6 +151,24 @@ final class XcodebuildBuildProjectTest: XCTestCase {
                 XCTAssertEqual(commands, try ["SchemeA", "SchemeB"].map {
                     try expectedCommand(scheme: $0, xcodebuild: xcodebuild, arguments: arguments)
                 })
+            }
+        }
+
+        func testEveryVariant_eachBuildHasTheCodeCoverageOptionOnce() throws {
+            for userArguments in [[], ["-enableCodeCoverage", "YES"]] {
+                let configuration = everyVariant(platforms: ["macOS", "iOS Simulator"], configurations: ["Debug", "Release"])
+                configuration.buildArguments = userArguments
+                let shell = RecordingShellMock()
+                let (driver, _) = try makeDriver(configuration, shell: shell)
+
+                try driver.build()
+
+                XCTAssertEqual(shell.buildCommands.count, 8)
+                for command in shell.buildCommands {
+                    XCTAssertEqual(command.filter { $0 == "-enableCodeCoverage" }.count, 1, "\(command)")
+                    let index = try XCTUnwrap(command.firstIndex(of: "-enableCodeCoverage"))
+                    XCTAssertEqual(command[index + 1], userArguments.last ?? "NO")
+                }
             }
         }
 

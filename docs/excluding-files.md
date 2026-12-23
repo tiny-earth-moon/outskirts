@@ -53,6 +53,8 @@ Excluding files from indexing means that the declarations and references they co
 - `--exclude-tests` (`exclude_tests`) excludes all test targets.
 - `--index-exclude "file.swift" "path/*.swift"` (`index_exclude`) excludes individual source files. The patterns are added to the defaults, `**/*?.build/**/*` and `**/SourcePackages/checkouts/**`, which are always kept.
 
+The local packages of a Swift package that are outside its directory are left out as well, unless `--include-local-packages` (`include_local_packages`) lists them, see [Local packages](getting-started.md#local-packages).
+
 ## Retaining file declarations
 
 To keep every declaration of some files, pass `--retain-files <globs>` (`retain_files`). This is equivalent to an [`// outskirts:ignore:all`](comment-commands.md#ignore-a-whole-file) comment at the top of each file.

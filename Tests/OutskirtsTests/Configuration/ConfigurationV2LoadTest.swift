@@ -88,6 +88,7 @@ final class ConfigurationV2LoadTest: XCTestCase {
         project:
           path: App.xcodeproj
           schemes: [App, AppTests]
+          include_local_packages: [../Shared]
         build:
           skip: true
           index_store_paths: [.build/index]
@@ -118,6 +119,7 @@ final class ConfigurationV2LoadTest: XCTestCase {
         let v1 = try load(write("""
         project: App.xcodeproj
         schemes: [App, AppTests]
+        include_local_packages: [../Shared]
         skip_build: true
         index_store_path: [.build/index]
         exclude_tests: true
@@ -141,6 +143,7 @@ final class ConfigurationV2LoadTest: XCTestCase {
 
         XCTAssertEqual(describedValues(of: v2), describedValues(of: v1))
         XCTAssertTrue(v2.strict)
+        XCTAssertEqual(v2.includeLocalPackages, ["../Shared"])
         XCTAssertEqual(v2.baselineFormat, .v3)
     }
 

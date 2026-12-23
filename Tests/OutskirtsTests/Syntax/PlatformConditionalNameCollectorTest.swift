@@ -1,3 +1,4 @@
+import SourceGraph
 import SwiftParser
 import SwiftSyntax
 @testable import SyntaxAnalysis
@@ -151,5 +152,66 @@ final class PlatformConditionalNameCollectorTest: XCTestCase {
         """
 
         XCTAssertEqual(collect(source, [macOS]), ["iOSModifier"])
+    }
+
+    // MARK: - Every condition
+
+    /// - Parameter references: the lines and UTF-8 columns of the references the index store records.
+    private func collectEveryCondition(_ source: String, references: [(line: Int, column: Int)]) -> Set<String> {
+        let syntax = Parser.parse(source: source)
+        let file = SourceFile(path: "/Source.swift", modules: [])
+
+        return PlatformConditionalNameCollector.collectEveryCondition(
+            from: syntax,
+            file: file,
+            locationConverter: SourceLocationConverter(fileName: "/Source.swift", tree: syntax),
+            referenceLocations: Set(references.map { Location(file: file, line: $0.line, column: $0.column) })
+        )
+    }
+
+    private let nestedSource = """
+    outside()
+    #if DEBUG
+    debugOnly()
+    #if FLAG
+    flagOnly()
+    #else
+    noFlagOnly()
+    #endif
+    #else
+    releaseOnly()
+    #endif
+    """
+
+    func testEveryCondition_collectsClausesWithoutIndexedReferenceWhole() {
+        // The flags of nested conditions are parsed as references too.
+        let names: Set = ["debugOnly", "FLAG", "flagOnly", "noFlagOnly", "releaseOnly"]
+
+        XCTAssertEqual(collectEveryCondition(nestedSource, references: []), names)
+        XCTAssertEqual(collectEveryCondition(nestedSource, references: [(1, 1)]), names)
+    }
+
+    func testEveryCondition_skipsCompiledClausesAndJudgesTheirNestedBlocks() {
+        XCTAssertEqual(
+            collectEveryCondition(nestedSource, references: [(3, 1)]),
+            ["flagOnly", "noFlagOnly", "releaseOnly"]
+        )
+        XCTAssertEqual(
+            collectEveryCondition(nestedSource, references: [(3, 1), (7, 1)]),
+            ["flagOnly", "releaseOnly"]
+        )
+    }
+
+    func testEveryCondition_matchesUTF8ColumnsAfterNonASCIICharacters() {
+        let source = """
+        #if DEBUG
+        _ = "é🙂" + debugOnly
+        #else
+        releaseOnly()
+        #endif
+        """
+
+        // `é` takes 2 bytes and the emoji 4.
+        XCTAssertEqual(collectEveryCondition(source, references: [(2, 16)]), ["releaseOnly"])
     }
 }

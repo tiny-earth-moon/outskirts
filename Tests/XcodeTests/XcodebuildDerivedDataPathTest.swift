@@ -109,6 +109,32 @@
             XCTAssertEqual(path, expected)
         }
 
+        func testSkippedBuildFindsAnIndexBuiltWithCodeCoverage() throws {
+            let cacheDirectory = TestCacheDirectory.path.appending("coverage-\(UUID().uuidString)")
+            addTeardownBlock { try FileManager.default.removeItem(atPath: cacheDirectory.string) }
+            let (xcodebuild, _) = makeXcodebuild(cacheDirectory: cacheDirectory)
+            let project = ProjectStub()
+            let arguments = ["-destination", "platform=macOS"]
+            // The folder name of the versions that did not pass `-enableCodeCoverage NO`.
+            let hashes = try [xcodebuild.version(), project.path.string, "SchemeA", arguments.joined(separator: "\n")].map(\.stableHashHex)
+            let store = cacheDirectory.appending("DerivedData-\(hashes.joined(separator: "-"))/Index.noindex/DataStore")
+            try FileManager.default.createDirectory(atPath: store.string, withIntermediateDirectories: true)
+
+            let found = try xcodebuild.indexStorePath(
+                project: project,
+                schemes: ["SchemeA"],
+                buildArguments: arguments,
+                skipBuild: true,
+                xcodeDerivedDataRoot: cacheDirectory.appending("none")
+            )
+
+            XCTAssertEqual(found, store)
+        }
+
+        func testDerivedDataPathDiffersWhenTheUserSetsCodeCoverage() throws {
+            XCTAssertNotEqual(try derivedDataPath(), try derivedDataPath(buildArguments: ["-enableCodeCoverage", "NO"]))
+        }
+
         func testDerivedDataPathDefaultsToTheUserCacheDirectory() throws {
             let (xcodebuild, _) = makeXcodebuild(cacheDirectory: nil)
 

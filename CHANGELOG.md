@@ -1,3 +1,24 @@
+## 3.35.0 (2026-12-23)
+
+3.35.0 scans some Xcode projects much faster, and changes a default for Swift packages: local packages outside the directory of the scanned package are no longer analyzed. Results of Xcode projects are unchanged, except with `--report-test-only`, which reports more.
+
+##### Upgrade notes
+
+- Swift packages: local packages outside the directory of the scanned package (`.package(path: "../Shared")`) are no longer analyzed, which removes false positives, and with them every result in those packages. This applies without any option: scan these packages separately, or list them in `include_local_packages`. The baseline entries of these packages become stale: `--strict-baseline` reports them and `--prune-baseline` removes them.
+- With `--report-test-only`, new results appear and some are now grouped under another declaration of their chain, so a few baseline entries become stale in the same way.
+
+##### Enhancements
+
+- Xcode projects are built without code coverage: schemes that differ on this setting no longer recompile the targets they share at every scan. The first scan after the update recompiles the targets that were built with coverage, once. Give `-enableCodeCoverage YES` in `build_arguments` to keep coverage on.
+- `include_local_packages` (`--include-local-packages ../Shared`) scans chosen local packages outside the directory of the scanned Swift package.
+- Configuration files are read with Yams 6.4.1.
+
+##### Bug Fixes
+
+- A scan no longer crashes on deeply nested code, such as a chain of a thousand calls or `else if`.
+- `--report-test-only` no longer hides a declaration used only by tests because an `#if` clause that the build compiled names another one like it (`all`, `count`, `shared`).
+- An `-enableCodeCoverage` given in `build_arguments` no longer makes the reading of the build settings and the verification build of `fix` without tests fail.
+
 ## 3.34.5 (2026-12-21)
 
 3.34.5 builds with Homebrew under Xcode 27.3. 3.34.4 was not tagged: its bottle for macOS 27 did not build, and its changes, listed below, ship in 3.34.5. Scan results are the same as 3.34.4.

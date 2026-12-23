@@ -64,6 +64,7 @@ public final class Xcodebuild {
             "-scheme", scheme,
             "-parallelizeTargets",
             "-derivedDataPath", derivedDataPath(for: project, schemes: allSchemes, buildArguments: additionalArguments).string,
+        ] + Self.codeCoverageArguments(userArguments: additionalArguments) + [
             "-quiet",
             "build-for-testing",
             "CODE_SIGNING_ALLOWED=NO",
@@ -75,7 +76,8 @@ public final class Xcodebuild {
     }
 
     /// The `xcodebuild` command of `buildCommand` without index store, building without tests unless `buildTests`, to
-    /// verify that fixes leave the project building.
+    /// verify that fixes leave the project building. xcodebuild refuses `-enableCodeCoverage` in a build without tests,
+    /// where a build setting takes its place.
     public func verificationBuildCommand(project: XcodeProjectlike, scheme: String, allSchemes: [String], additionalArguments: [String] = [], buildTests: Bool) throws -> [String] {
         let replacements = [
             "build-for-testing": buildTests ? "build-for-testing" : "build",
@@ -83,7 +85,11 @@ public final class Xcodebuild {
             "INDEX_ENABLE_DATA_STORE=YES": "INDEX_ENABLE_DATA_STORE=NO",
         ]
         let command = try buildCommand(project: project, scheme: scheme, allSchemes: allSchemes, additionalArguments: additionalArguments)
-        return command.dropLast(additionalArguments.count).map { replacements[$0] ?? $0 } + additionalArguments
+        let ownArguments = command.dropLast(additionalArguments.count).map { replacements[$0] ?? $0 }
+        guard !buildTests else { return ownArguments + additionalArguments }
+
+        let coverageSettings = additionalArguments.contains(Self.codeCoverageOption) ? [] : ["CLANG_COVERAGE_MAPPING=NO"]
+        return Self.removingCodeCoverageOption(from: ownArguments) + coverageSettings + Self.removingCodeCoverageOption(from: additionalArguments)
     }
 
     /// The SDK names each target the scheme builds supports, by target name, as xcodebuild resolves them with the
@@ -97,7 +103,7 @@ public final class Xcodebuild {
             "-scheme", scheme,
             "-showBuildSettings",
             "-json",
-        ] + additionalArguments)
+        ] + Self.removingCodeCoverageOption(from: additionalArguments))
         return try Self.supportedSDKs(showBuildSettingsOutput: output)
     }
 
@@ -311,7 +317,8 @@ public final class Xcodebuild {
         // other when B was built. We must therefore key the DerivedData path with the full list of schemes being built.
         // The build arguments (destination, configuration, flags…) change what is compiled and indexed, so they are part
         // of the key too, in the order given. Output and report options are deliberately not inputs: scans that differ
-        // only by those share the same incremental build.
+        // only by those share the same incremental build. Nor is the `-enableCodeCoverage NO` outskirts adds: it leaves
+        // the index unchanged, so `--skip-build` still finds an index built before it was added.
         var name = "DerivedData"
         name += "-\(try version().stableHashHex)"
         name += "-\(projectIdentifier.stableHashHex)"

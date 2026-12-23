@@ -129,7 +129,7 @@ final class SPMTestOnlyTest: SPMSourceGraphTestCase {
     func testDeclarationsUsedOnlyByTests_areTestOnly() {
         scan(reportTestOnly: true)
 
-        XCTAssertEqual(testOnlyNames, ["ChainEntry", "LegacyExporter", "PairingCatalog", "PlatformProbe", "SnapshotOnlyView", "describeForTests()", "resetForPlatform()", "usedOnlyByTests()"])
+        XCTAssertEqual(testOnlyNames, ["ChainEntry", "LegacyExporter", "PairingCatalog", "PlatformProbe", "SnapshotOnlyView", "describeForTests()", "resetForPlatform()", "seedValue", "usedOnlyByTests()"])
         assertReferenced(.struct("SnapshotOnlyView"))
     }
 
@@ -177,6 +177,33 @@ final class SPMTestOnlyTest: SPMSourceGraphTestCase {
         for name in ["secondary", "PaletteSource", "colors", "Palette", "cachedColors", "Theme"] {
             XCTAssertFalse(testOnlyNames.contains(name), name)
         }
+    }
+
+    func testDeclarationWhoseNameIsWrittenOnlyInACompiledClauseOfTheApp_isTestOnly() {
+        scan(reportTestOnly: true)
+
+        XCTAssertEqual(
+            qualifiedNames(of: testOnlyResults).filter { $0.hasSuffix("seedValue") },
+            ["SnapshotSeed.seedValue"]
+        )
+    }
+
+    func testDeclarationReadInACompiledClauseOfTheApp_isNotTestOnly() {
+        scan(reportTestOnly: true)
+
+        XCTAssertFalse(testOnlyEntries.keys.contains { $0.name == "DebugSeed" || $0.parent?.name == "DebugSeed" })
+    }
+
+    func testDeclarationWhoseNameIsWrittenInAnUncompiledClauseOfTheApp_isNotTestOnly() {
+        scan(reportTestOnly: true)
+
+        XCTAssertFalse(testOnlyEntries.keys.contains { ["SnapshotReleaseSeed", "releaseValue"].contains($0.name) })
+    }
+
+    func testDeclarationReadInAnUncompiledBlockNestedInACompiledClauseOfTheApp_isNotTestOnly() {
+        scan(reportTestOnly: true)
+
+        XCTAssertFalse(testOnlyEntries.keys.contains { ["NestedSeed", "nestedValue"].contains($0.name) })
     }
 
     func testChainOfTestOnlyDeclarations_isReportedOnItsEntryOnly() {

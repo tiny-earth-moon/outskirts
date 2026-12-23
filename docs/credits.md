@@ -29,7 +29,3 @@ Changes from other people taken in since 3.8.1, with the original author kept in
 | Test and fixture for same-named members called through an unknown receiver in platform conditional blocks (the receiver-aware narrowing itself was not taken) | Alex Goodkind | [agoodkind/periphery@8662151](https://github.com/agoodkind/periphery/commit/8662151) and our [#166](https://github.com/tiny-earth-moon/outskirts/issues/166) | 3.13.1 |
 | CSV output: Modifiers and Attributes columns swapped back, fields quoted per RFC 4180 | Badri Vishal Pandey | [#216](https://github.com/tiny-earth-moon/outskirts/pull/216) (575c79d3b) | 3.13.2 |
 | String Catalog keys of App Intents with interpolated parameters (`${name}`, `${applicationName}`) | Snesnopic | [#438](https://github.com/tiny-earth-moon/outskirts/pull/438) (6abcfd75), our [#437](https://github.com/tiny-earth-moon/outskirts/issues/437) | 3.34.3 |
-
-## Alex Goodkind's fork
-
-[agoodkind/periphery](https://github.com/agoodkind/periphery) was forked from the original in August 2026. The changes taken from it are tracked in issues #117 to #123 and listed in the table above, one row per import (fix, author, original commit).

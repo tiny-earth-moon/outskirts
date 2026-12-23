@@ -50,6 +50,21 @@ extension Xcodebuild {
         )
     }
 
+    static let codeCoverageOption = "-enableCodeCoverage"
+
+    /// Turns code coverage off: it does not change the analysis, and schemes that differ on it recompile the targets they
+    /// share at every scan. Empty when the user gives the option, which xcodebuild refuses twice.
+    static func codeCoverageArguments(userArguments: [String]) -> [String] {
+        userArguments.contains(codeCoverageOption) ? [] : [codeCoverageOption, "NO"]
+    }
+
+    /// The arguments without `-enableCodeCoverage` and its value, which xcodebuild only accepts when testing.
+    static func removingCodeCoverageOption(from arguments: [String]) -> [String] {
+        guard let index = arguments.firstIndex(of: codeCoverageOption) else { return arguments }
+
+        return Array(arguments[..<index]) + removingCodeCoverageOption(from: Array(arguments[(index + 1)...].dropFirst()))
+    }
+
     static func isReserved(_ argument: String) -> Bool {
         if argument.hasPrefix("-") {
             let option = argument.drop { $0 == "-" }.prefix { $0 != "=" }

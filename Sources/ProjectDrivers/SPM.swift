@@ -219,6 +219,18 @@ public enum SPM {
 public struct PackageDescription: Decodable {
     public let name: String?
     public let targets: [Target]
+    let dependencies: [PackageDependency]?
+
+    /// Whether the graph of the package may have local packages, given by `.package(path:)`: only a package that has
+    /// one itself reaches others, as a fetched package cannot depend on a path. A description without dependencies,
+    /// such as one written by hand for `json_package_manifest_path`, does not tell.
+    var mayHaveLocalPackages: Bool {
+        dependencies?.contains { $0.type == "fileSystem" } ?? true
+    }
+}
+
+struct PackageDependency: Decodable {
+    let type: String?
 }
 
 public struct Target: Decodable {

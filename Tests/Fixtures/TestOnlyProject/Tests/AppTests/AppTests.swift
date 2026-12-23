@@ -55,6 +55,13 @@ final class AppTests: XCTestCase {
         XCTAssertFalse(describeStats(CacheStats(hits: 4)).isEmpty)
         print(SessionSummary(screens: 1))
     }
+
+    func testSeeds() {
+        XCTAssertEqual(DebugSeed.seedValue, "debug")
+        XCTAssertEqual(SnapshotSeed.seedValue, "snapshot")
+        XCTAssertEqual(SnapshotReleaseSeed.releaseValue, "snapshot")
+        XCTAssertEqual(NestedSeed.nestedValue, "nested")
+    }
 }
 
 private func describeStats(_ stats: CacheStats) -> String {

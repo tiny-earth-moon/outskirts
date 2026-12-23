@@ -522,6 +522,17 @@
       "description": "Package manifest as JSON (from 'swift package describe --type json', or written by hand).",
       "type": "string"
     },
+    "include_local_packages": {
+      "description": "Local packages of a Swift package to scan although they are outside its directory, by path relative to the project root, e.g. '../Shared'. Each one is included alone, not the packages it depends on. A path that is not a local package of the build is an error.",
+      "type": [
+        "array",
+        "string"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
     "retain_codable_properties": {
       "description": "Retain properties on Codable types (including Encodable and Decodable).",
       "type": "boolean",

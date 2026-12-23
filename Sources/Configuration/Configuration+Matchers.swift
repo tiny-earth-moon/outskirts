@@ -20,20 +20,24 @@ public extension Configuration {
 
     /// Whether the file is excluded from indexing by `index_exclude` or lies in one of `buildDirectories`, which a build
     /// writes to wherever they are, such as the scratch path of a Swift package: neither the dependencies checked out
-    /// there nor the sources generated there belong to the project. Generated symbols files are the same exception.
-    func isIndexExcluded(_ path: FilePath, buildDirectories: Set<FilePath>) -> Bool {
+    /// there nor the sources generated there belong to the project. The files of the `localPackages` outside the root
+    /// package are left out as well. Generated symbols files are the same exception.
+    func isIndexExcluded(_ path: FilePath, buildDirectories: Set<FilePath>, localPackages: LocalPackages = LocalPackages()) -> Bool {
         guard !isAnalyzedGeneratedAssetSymbolsFile(path), !isAnalyzedGeneratedStringSymbolsFile(path) else { return false }
 
         let normalizedPath = path.lexicallyNormalized()
-        return buildDirectories.contains { normalizedPath.starts(with: $0) } || indexExcludeMatchers.anyMatch(filename: path.string)
+        return buildDirectories.contains { normalizedPath.starts(with: $0) }
+            || indexExcludeMatchers.anyMatch(filename: path.string)
+            || localPackages.leavesOut(path)
     }
 
-    /// Whether an `index_exclude` pattern leaves the file out, outside `buildDirectories`: the project's own file, unlike
-    /// the dependencies checked out and the sources generated there.
-    func isIndexExcludedByPattern(_ path: FilePath, buildDirectories: Set<FilePath>) -> Bool {
+    /// Whether an `index_exclude` pattern leaves the file out, outside `buildDirectories` and the `localPackages` left
+    /// out: the project's own file, unlike the dependencies and the sources generated there.
+    func isIndexExcludedByPattern(_ path: FilePath, buildDirectories: Set<FilePath>, localPackages: LocalPackages = LocalPackages()) -> Bool {
         let normalizedPath = path.lexicallyNormalized()
         return !buildDirectories.contains { normalizedPath.starts(with: $0) }
             && isIndexExcluded(path, buildDirectories: [])
+            && !localPackages.leavesOut(path)
     }
 
     func buildFilenameMatchers(with patterns: [String], debug: (String) -> Void = { _ in }) -> [FilenameMatcher] {

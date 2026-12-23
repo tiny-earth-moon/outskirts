@@ -49,7 +49,8 @@ public final class SourceGraph {
     public private(set) var platformConditionalNames: Set<String> = []
     public private(set) var parameterAttributeNames: Set<String> = []
     public private(set) var platformConditionalNamesByFile: [SourceFile: Set<String>] = [:]
-    /// With `report_test_only`, the names written in any `#if` clause of a file outside the test targets.
+    /// With `report_test_only`, the names written in the `#if` clauses of the files outside the test targets that the
+    /// index does not show as compiled.
     public internal(set) var conditionalCompilationNames: Set<String> = []
     var localizedStringFacts = LocalizedStringFacts()
     public private(set) var synthesizedUses: Set<SynthesizedUse> = []

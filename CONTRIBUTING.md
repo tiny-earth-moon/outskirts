@@ -1,6 +1,6 @@
 # Contributing
 
-outskirts (formerly Periphery; `periphery` stays an alias) keeps the Periphery 3.x line building and working with current Xcode/Swift toolchains. The [roadmap](docs/roadmap.md) lists what is planned; bug reports (with a minimal project) and pull requests are welcome, feature requests should come as a PR.
+outskirts (formerly Periphery; `periphery` stays an alias) keeps the Periphery 3.x line building and working with current Xcode/Swift toolchains. The [roadmap](docs/roadmap.md) lists what is planned; bug reports (with a minimal project) and pull requests are welcome, feature requests go to [Ideas](https://github.com/tiny-earth-moon/outskirts/discussions/categories/ideas) in Discussions.
 
 ## Build
 

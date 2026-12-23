@@ -61,10 +61,12 @@ The outputs are unchanged: results keep their annotation names (`hints`, SARIF `
 
 ## Build arguments
 
-`build_arguments` (or the arguments after `--`) and `xcode_list_arguments` are appended to the `xcodebuild` command, which keeps the last occurrence of an option. outskirts builds an Xcode project into its own cache folder and reads the index store from there, so the scan stops with an error naming the argument when one of them would move the build elsewhere:
+`build_arguments` (or the arguments after `--`) and `xcode_list_arguments` are appended to the `xcodebuild` command, which keeps the last occurrence of most options. outskirts builds an Xcode project into its own cache folder and reads the index store from there, so the scan stops with an error naming the argument when one of them would move the build elsewhere:
 
 - the options `-derivedDataPath`, `-archivePath`, `-exportPath`, `-resultBundlePath`, `-resultStreamPath`, `-testProductsPath`, `-clonedSourcePackagesDirPath`, `-packageCachePath`, `-localizationPath`, and the user defaults `-IDECustomDerivedDataLocation`, `-IDECustomBuildProductsPath`, `-IDECustomIntermediatesPath`, `-IDECustomBuildLocationType` and `-IDEBuildLocationStyle`, in any case, with one or two dashes, followed by their value or by `=value`;
 - the build settings `SYMROOT`, `OBJROOT`, `DSTROOT`, `BUILD_DIR`, `BUILD_ROOT`, `CONFIGURATION_BUILD_DIR`, `CONFIGURATION_TEMP_DIR`, `TARGET_BUILD_DIR`, `TARGET_TEMP_DIR`, `PROJECT_TEMP_DIR`, `PROJECT_TEMP_ROOT`, `SHARED_PRECOMPS_DIR`, `MODULE_CACHE_DIR` and `INDEX_DATA_STORE_DIR`, given as `KEY=value`, including a conditional `KEY[sdk=…]=value`.
+
+Since 3.35.0, outskirts passes `-enableCodeCoverage NO` to its Xcode builds: code coverage does not change the analysis, and schemes that differ on this setting recompile the targets they share at every scan. To keep coverage on, give `-enableCodeCoverage` and `YES` in `build_arguments`: `xcodebuild` refuses this option twice, so outskirts then leaves out its own.
 
 Every other argument is passed unchanged. To build somewhere else, build the project yourself and scan its index store with `--skip-build --index-store-path <path>`, as in [Continuous integration: Reusing the build](ci.md#reusing-the-build). With Swift Package Manager, `--scratch-path` and the other location options of `swift build` remain accepted: outskirts reads the index store from where they place it.
 
@@ -180,7 +182,7 @@ The extended files are read first, depth first and in the order of the list, so 
 
 ### Relative paths
 
-In a format 2 file, relative paths and globs start from the directory of the file that declares them, also when another file extends it: the globs of `exclude.index`, `exclude.report`, `exclude.localized_string_catalogs`, `report.include`, `retain.files` and `overrides.paths`, and the paths of `project.path`, `project.package_manifest`, `project.generic_config`, `build.index_store_paths`, `build.derived_data_paths`, `report.relative_to`, `report.write`, `baseline.path` and `baseline.write`. A glob that starts with `*` or `/` matches as written. For a file in the directory the scan runs from, nothing changes; the format 1 keeps resolving from the current directory.
+In a format 2 file, relative paths and globs start from the directory of the file that declares them, also when another file extends it: the globs of `exclude.index`, `exclude.report`, `exclude.localized_string_catalogs`, `report.include`, `retain.files` and `overrides.paths`, and the paths of `project.path`, `project.package_manifest`, `project.include_local_packages`, `project.generic_config`, `build.index_store_paths`, `build.derived_data_paths`, `report.relative_to`, `report.write`, `baseline.path` and `baseline.write`. A glob that starts with `*` or `/` matches as written. For a file in the directory the scan runs from, nothing changes; the format 1 keeps resolving from the current directory.
 
 ### Overrides
 
@@ -226,4 +228,4 @@ outskirts config print --format json
 
 ## Paths
 
-Relative paths of the file and of the command line are resolved from `--project-root`, not from the directory the command was typed in: `--config`, `--baseline`, `--write-baseline`, `--write-results`, `--index-store-path`, `--json-package-manifest-path`, `--generic-project-config` and `--relative-to`. Globs (`index_exclude`, `report_exclude`, `report_include`, `retain_files`) are relative to the project directory or absolute, see [Excluding files](excluding-files.md).
+Relative paths of the file and of the command line are resolved from `--project-root`, not from the directory the command was typed in: `--config`, `--baseline`, `--write-baseline`, `--write-results`, `--index-store-path`, `--json-package-manifest-path`, `--include-local-packages`, `--generic-project-config` and `--relative-to`. Globs (`index_exclude`, `report_exclude`, `report_include`, `retain_files`) are relative to the project directory or absolute, see [Excluding files](excluding-files.md).

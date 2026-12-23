@@ -242,7 +242,7 @@ Project configuration file for other build systems.
 
 Key `generic_project_config` · string · default none.
 
-See [Configuration: Paths](configuration.md#paths), [Troubleshooting: Index data restored from another checkout](troubleshooting.md#index-data-restored-from-another-checkout), [Configuration: Checking a configuration file](configuration.md#checking-a-configuration-file).
+See [Getting started: Local packages](getting-started.md#local-packages), [Configuration: Paths](configuration.md#paths), [Troubleshooting: Index data restored from another checkout](troubleshooting.md#index-data-restored-from-another-checkout), [Configuration: Checking a configuration file](configuration.md#checking-a-configuration-file).
 
 ### `--cache-max-age-days`
 
@@ -277,6 +277,16 @@ Exclude test targets from indexing.
 Key `exclude_tests` · flag, `--no-exclude-tests` to switch off · default `false`.
 
 See [Analysis: Literal matching](analysis.md#literal-matching), [Analysis: Test-only declarations](analysis.md#test-only-declarations), [Excluding files: Excluding indexed files](excluding-files.md#excluding-indexed-files), [Troubleshooting: Index data missing a target or a platform](troubleshooting.md#index-data-missing-a-target-or-a-platform).
+
+### `--include-local-packages`
+
+Since 3.35.0.
+
+Local packages of a Swift package to scan although they are outside its directory, by path relative to the project root, e.g. '../Shared'. Each one is included alone, not the packages it depends on. A path that is not a local package of the build is an error.
+
+Key `include_local_packages` · list of strings · default empty.
+
+See [Getting started: Local packages](getting-started.md#local-packages), [Configuration: Paths](configuration.md#paths), [Excluding files: Excluding indexed files](excluding-files.md#excluding-indexed-files), [Fixing unused keys and imports: What is skipped](fix.md#what-is-skipped).
 
 ### `--index-exclude`
 
@@ -500,7 +510,7 @@ Retain all public declarations, recommended for framework and library projects. 
 
 Key `retain_public` · flag, `--no-retain-public` to switch off, or in the file a list of strings · default `false`.
 
-See [Getting started: Quick start](getting-started.md#quick-start), [Configuration: The configuration file](configuration.md#the-configuration-file), [Analysis: Open and final](analysis.md#open-and-final), [Analysis: Metal functions](analysis.md#metal-functions).
+See [Getting started: Quick start](getting-started.md#quick-start), [Getting started: Local packages](getting-started.md#local-packages), [Configuration: The configuration file](configuration.md#the-configuration-file), [Analysis: Open and final](analysis.md#open-and-final).
 
 ### `--retain-public-modules`
 

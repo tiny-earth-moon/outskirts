@@ -209,6 +209,7 @@ struct ProjectSectionV2: Codable, Equatable, Sendable {
     var skipSchemesValidation: Bool?
     var xcodeListArguments: [String]?
     var packageManifest: String?
+    var includeLocalPackages: [String]?
     var genericConfig: String?
 
     enum CodingKeys: String, CodingKey, CaseIterable {
@@ -217,6 +218,7 @@ struct ProjectSectionV2: Codable, Equatable, Sendable {
         case skipSchemesValidation = "skip_schemes_validation"
         case xcodeListArguments = "xcode_list_arguments"
         case packageManifest = "package_manifest"
+        case includeLocalPackages = "include_local_packages"
         case genericConfig = "generic_config"
     }
 }

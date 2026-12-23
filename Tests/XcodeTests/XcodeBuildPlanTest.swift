@@ -75,13 +75,39 @@
             let build = try xcodebuild.buildCommand(project: ProjectStub(), scheme: "SchemeA", allSchemes: ["SchemeA"], additionalArguments: arguments)
             let verification = try xcodebuild.verificationBuildCommand(project: ProjectStub(), scheme: "SchemeA", allSchemes: ["SchemeA"], additionalArguments: arguments, buildTests: false)
 
-            XCTAssertEqual(verification.count, build.count)
+            XCTAssertEqual(verification.count, build.count - 1, "a build setting takes the place of the option and its value")
+            XCTAssertFalse(verification.contains("-enableCodeCoverage"))
+            XCTAssertFalse(verification.contains("NO"))
+            XCTAssertEqual(verification[verification.count - 3], "CLANG_COVERAGE_MAPPING=NO")
             XCTAssertEqual(Array(verification.suffix(2)), arguments)
             XCTAssertTrue(verification.contains("build"))
             XCTAssertFalse(verification.contains("build-for-testing"))
             XCTAssertTrue(verification.contains("COMPILER_INDEX_STORE_ENABLE=NO"))
             XCTAssertTrue(verification.contains("INDEX_ENABLE_DATA_STORE=NO"))
             XCTAssertEqual(verification[verification.firstIndex(of: "-derivedDataPath")! + 1], build[build.firstIndex(of: "-derivedDataPath")! + 1])
+        }
+
+        func testVerificationBuildCommand_withoutTests_leavesOutTheCodeCoverageOptionOfTheUser() throws {
+            let xcodebuild = Xcodebuild(shell: RecordingShell(), logger: logger, cacheDirectory: TestCacheDirectory.path)
+            // The setting has the text of one of outskirts' own arguments, which the verification replaces.
+            let arguments = ["COMPILER_INDEX_STORE_ENABLE=YES", "-enableCodeCoverage", "YES", "-destination", "generic/platform=iOS"]
+
+            let command = try xcodebuild.verificationBuildCommand(project: ProjectStub(), scheme: "SchemeA", allSchemes: ["SchemeA"], additionalArguments: arguments, buildTests: false)
+
+            XCTAssertEqual(Array(command.suffix(4)), ["INDEX_ENABLE_DATA_STORE=NO", "COMPILER_INDEX_STORE_ENABLE=YES", "-destination", "generic/platform=iOS"])
+            XCTAssertFalse(command.contains("-enableCodeCoverage"))
+            XCTAssertFalse(command.contains("YES"))
+            XCTAssertFalse(command.contains("CLANG_COVERAGE_MAPPING=NO"))
+        }
+
+        func testVerificationBuildCommand_withTests_keepsTheCodeCoverageOptionOfTheUser() throws {
+            let xcodebuild = Xcodebuild(shell: RecordingShell(), logger: logger, cacheDirectory: TestCacheDirectory.path)
+            let arguments = ["-enableCodeCoverage", "YES"]
+
+            let command = try xcodebuild.verificationBuildCommand(project: ProjectStub(), scheme: "SchemeA", allSchemes: ["SchemeA"], additionalArguments: arguments, buildTests: true)
+
+            XCTAssertEqual(command.filter { $0 == "-enableCodeCoverage" }.count, 1)
+            XCTAssertEqual(Array(command.suffix(2)), arguments)
         }
 
         func testVerificationBuildCommand_withTests_isTheBuildCommandWithoutIndex() throws {
@@ -102,6 +128,10 @@
             let (plan, planShell, built) = try planAndBuild(configuration)
 
             XCTAssertEqual(plan.commands.count, 2)
+            for command in plan.commands {
+                let index = try XCTUnwrap(command.firstIndex(of: "-enableCodeCoverage"))
+                XCTAssertEqual(Array(command[index ... index + 2]), ["-enableCodeCoverage", "NO", "-quiet"])
+            }
             XCTAssertEqual(plan.commands, built)
             XCTAssertEqual(planShell.buildCommands, [])
             XCTAssertEqual(plan.indexStores.count, 1)
@@ -120,6 +150,28 @@
             XCTAssertEqual(planShell.buildCommands, [])
             XCTAssertEqual(plan.indexStores.count, Set(plan.indexStores).count)
             XCTAssertGreaterThan(plan.indexStores.count, 1)
+        }
+
+        func testPlan_codeCoverageOptionOfTheConfigurationFile_isKeptOnce() throws {
+            let files = [
+                "build_arguments:\n  - -enableCodeCoverage\n  - \"YES\"\n",
+                "version: 2\nbuild:\n  arguments:\n    - -enableCodeCoverage\n    - \"YES\"\n",
+            ]
+            for yaml in files {
+                let file = FilePath(NSTemporaryDirectory()).appending("outskirts-coverage-\(UUID().uuidString).yml")
+                try yaml.write(toFile: file.string, atomically: true, encoding: .utf8)
+                defer { XCTAssertNoThrow(try FileManager.default.removeItem(atPath: file.string)) }
+                let configuration = Configuration()
+                try configuration.load(from: file) { XCTFail("unexpected warning: \($0)") }
+
+                let commands = try driver(configuration, shell: RecordingShell()).buildPlan().commands
+
+                XCTAssertEqual(commands.count, 2)
+                for command in commands {
+                    XCTAssertEqual(command.filter { $0 == "-enableCodeCoverage" }.count, 1, yaml)
+                    XCTAssertEqual(Array(command.suffix(2)), ["-enableCodeCoverage", "YES"], yaml)
+                }
+            }
         }
 
         func testPlan_skipBuild_hasNoCommand() throws {

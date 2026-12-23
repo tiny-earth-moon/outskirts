@@ -73,12 +73,18 @@ struct SwiftSyntaxFactCollector {
         }
 
         // With `report_test_only`, a reference written in a branch the build did not compile (`#if !DEBUG`, a custom
-        // flag) still counts as a use by the app.
+        // flag) still counts as a use by the app. The references of a compiled branch are already in the graph. The
+        // locations of an outdated index may not match the source, so they do not tell which branches were compiled.
         if configuration.reportTestOnly,
            !sourceFile.isTestFile,
            !configuration.isAnalyzedGeneratedAssetSymbolsFile(sourceFile.path)
         {
-            let names = PlatformConditionalNameCollector.collectEveryCondition(from: multiplexingSyntaxVisitor.syntax)
+            let names = PlatformConditionalNameCollector.collectEveryCondition(
+                from: multiplexingSyntaxVisitor.syntax,
+                file: sourceFile,
+                locationConverter: multiplexingSyntaxVisitor.locationConverter,
+                referenceLocations: sourceFile.hasOutdatedIndex ? [] : referenceSites.explicitReferenceLocations
+            )
 
             if !names.isEmpty {
                 graph.withLock { $0.addConditionalCompilationNames(names) }

@@ -1,4 +1,5 @@
 import Foundation
+import SourceGraph
 import SwiftIfConfig
 import SwiftSyntax
 
@@ -21,15 +22,19 @@ public final class PlatformConditionalNameCollector: SyntaxVisitor {
     public private(set) var names: Set<String> = []
 
     private let configurations: [PlatformBuildConfiguration]
-    private let collectsEveryCondition: Bool
+    private let hasIndexedReference: ((TokenSyntax) -> Bool)?
 
     /// - Parameter configurations: the configurations the file was compiled for. When empty, every clause of every
     ///   platform conditional block is collected.
-    /// - Parameter collectsEveryCondition: whether every clause of every `#if` block is collected, whatever its
-    ///   condition (`DEBUG`, custom flags), as the compiled clause of a custom condition cannot be known.
-    public init(configurations: [PlatformBuildConfiguration] = [], collectsEveryCondition: Bool = false) {
+    /// - Parameter hasIndexedReference: whether the index store records an explicit reference at a token. When set,
+    ///   every `#if` block is considered, whatever its condition (`DEBUG`, custom flags), and the clauses with such a
+    ///   token are known to be compiled.
+    private init(
+        configurations: [PlatformBuildConfiguration] = [],
+        hasIndexedReference: ((TokenSyntax) -> Bool)? = nil
+    ) {
         self.configurations = configurations
-        self.collectsEveryCondition = collectsEveryCondition
+        self.hasIndexedReference = hasIndexedReference
         super.init(viewMode: .sourceAccurate)
     }
 
@@ -42,16 +47,37 @@ public final class PlatformConditionalNameCollector: SyntaxVisitor {
         return collector.names
     }
 
-    /// The names written in any clause of any `#if` block, whatever its condition.
-    public static func collectEveryCondition(from syntax: SourceFileSyntax) -> Set<String> {
-        let collector = PlatformConditionalNameCollector(collectsEveryCondition: true)
+    /// The names written in the clauses of any `#if` block, whatever its condition, that the index store does not show
+    /// as compiled.
+    ///
+    /// A clause is compiled when an explicit reference is recorded at one of its identifiers, outside of its nested
+    /// blocks: its references are already in the graph, and its nested blocks are judged on their own. Any other clause
+    /// is collected whole, nested blocks included.
+    ///
+    /// - Parameter referenceLocations: the locations of the explicit references the index store records in the file.
+    public static func collectEveryCondition(
+        from syntax: SourceFileSyntax,
+        file: SourceFile,
+        locationConverter: SourceLocationConverter,
+        referenceLocations: Set<Location>
+    ) -> Set<String> {
+        let builder = SourceLocationBuilder(file: file, locationConverter: locationConverter)
+        let collector = PlatformConditionalNameCollector(hasIndexedReference: { token in
+            referenceLocations.contains(builder.location(at: token.positionAfterSkippingLeadingTrivia))
+        })
         collector.walk(syntax)
         return collector.names
     }
 
     override public func visit(_ node: IfConfigDeclSyntax) -> SyntaxVisitorContinueKind {
-        if collectsEveryCondition {
-            node.clauses.forEach(collectNames(in:))
+        if let hasIndexedReference {
+            for clause in node.clauses {
+                if let elements = clause.elements, Self.contains(hasIndexedReference, in: Syntax(elements)) {
+                    walk(elements)
+                } else {
+                    collectNames(in: clause)
+                }
+            }
             return .skipChildren
         }
 
@@ -71,6 +97,21 @@ public final class PlatformConditionalNameCollector: SyntaxVisitor {
     }
 
     // MARK: - Private
+
+    /// Whether an identifier of the node satisfies the predicate, outside of the `#if` blocks nested in the node.
+    private static func contains(_ predicate: (TokenSyntax) -> Bool, in node: Syntax) -> Bool {
+        if node.is(IfConfigDeclSyntax.self) {
+            return false
+        }
+
+        if let token = node.as(TokenSyntax.self) {
+            guard case .identifier = token.tokenKind else { return false }
+
+            return predicate(token)
+        }
+
+        return node.children(viewMode: .sourceAccurate).contains { contains(predicate, in: $0) }
+    }
 
     private func collectNames(in clause: IfConfigClauseSyntax) {
         guard let elements = clause.elements else { return }

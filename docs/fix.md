@@ -119,7 +119,7 @@ During the preview, `fix` leaves these imports in place and lists them in the su
 - an import of a system module;
 - an import that is not alone on its line (e.g. `import A; import B`);
 - an import in a file that git does not track;
-- an import in a file outside the modules of the project itself: sources of dependencies, `.build`, DerivedData and scratch paths.
+- an import in a file outside the modules of the project itself: sources of dependencies and of local packages, even with `include_local_packages`, `.build`, DerivedData and scratch paths.
 
 Imports under `#if`, `@_exported` imports and `public import` are never reported as unused, so they are never removed. Imports with an access level (`internal`, `private`, `fileprivate`, `package import`) are handled. The other rules of [Which catalogs are written](#which-catalogs-are-written) apply to the files, with "file" for "catalog".
 

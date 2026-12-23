@@ -110,6 +110,8 @@ final class ConfigurationV2ExtendsTest: XCTestCase {
             - Legacy/**:unused
             - path: ../Vendor/**
               kinds: [unused]
+        project:
+          include_local_packages: [../../Kit, /abs/Kit]
         baseline:
           path: baseline.json
         """, to: "shared/base.yml")
@@ -124,6 +126,7 @@ final class ConfigurationV2ExtendsTest: XCTestCase {
             .scoped(path: "\(glob(path("")))/Vendor/**", kinds: ["unused"]),
         ])
         XCTAssertEqual(configuration.baseline, FilePath(path("shared/baseline.json")))
+        XCTAssertEqual(configuration.includeLocalPackages, [FilePath(path("../Kit")), "/abs/Kit"])
         XCTAssertEqual(configuration.reportInclude, ["\(glob(path("")))/Sources/**"])
     }
 

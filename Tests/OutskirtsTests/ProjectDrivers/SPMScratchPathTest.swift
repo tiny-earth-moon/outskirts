@@ -29,7 +29,8 @@ final class SPMScratchPathTest: XCTestCase {
     private func scratchPaths(
         buildArguments: [String] = [],
         indexStorePaths: [FilePath] = [],
-        everyVariant: Bool = false
+        everyVariant: Bool = false,
+        mayHaveLocalPackages: Bool = true
     ) throws -> (paths: Set<FilePath>, warnings: [String]) {
         let configuration = Configuration()
         configuration.buildArguments = buildArguments
@@ -40,7 +41,8 @@ final class SPMScratchPathTest: XCTestCase {
         }
         let logger = Logger(quiet: true, verbose: false, colorMode: .never)
         let driver = SPMProjectDriver(pkg: SPM.Package(configuration: configuration, shell: UnusedShell(), logger: logger), configuration: configuration, logger: logger)
-        return try driver.scratchPaths(indexStorePaths: Set(indexStorePaths))
+        let result = try driver.scratchPaths(indexStorePaths: Set(indexStorePaths), mayHaveLocalPackages: mayHaveLocalPackages)
+        return (result.paths, result.warnings)
     }
 
     private func realPath(_ path: FilePath) throws -> FilePath {
@@ -142,6 +144,15 @@ final class SPMScratchPathTest: XCTestCase {
         XCTAssertEqual(result.paths, [])
         XCTAssertEqual(result.warnings.count, 1)
         XCTAssertTrue(result.warnings[0].contains("'\(store)'"), result.warnings[0])
+        XCTAssertTrue(result.warnings[0].contains("local packages outside the root package"), result.warnings[0])
+    }
+
+    func testConfiguredIndexStoreOutsideAScratchPath_withoutLocalPackages_warnsAboutTheCheckoutsOnly() throws {
+        let warnings = try scratchPaths(indexStorePaths: [root.appending("store")], mayHaveLocalPackages: false).warnings
+
+        XCTAssertEqual(warnings.count, 1)
+        XCTAssertTrue(warnings[0].contains("The sources of the dependencies checked out"), warnings[0])
+        XCTAssertFalse(warnings[0].contains("local packages"), warnings[0])
     }
 
     func testScratchPathHoldingThePackage_isNotLeftOutAndWarns() throws {

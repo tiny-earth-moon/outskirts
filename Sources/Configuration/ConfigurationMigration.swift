@@ -71,7 +71,7 @@ enum ConfigurationMigration {
 
     /// The v1 keys whose value holds paths, relative to the current directory.
     static let pathKeys: Set = [
-        "project", "json_package_manifest_path", "generic_project_config", "index_store_path", "derived_data_path",
+        "project", "json_package_manifest_path", "include_local_packages", "generic_project_config", "index_store_path", "derived_data_path",
         "relative_results_base", "write_results", "baseline", "write_baseline",
     ]
 
@@ -419,6 +419,7 @@ enum ConfigurationMigration {
         }
         configuration.project = configuration.project.map(path)
         configuration.jsonPackageManifestPath = configuration.jsonPackageManifestPath.map(path)
+        configuration.includeLocalPackages = configuration.includeLocalPackages.map(path)
         configuration.genericProjectConfig = configuration.genericProjectConfig.map(path)
         configuration.indexStorePath = configuration.indexStorePath.map(path)
         configuration.derivedDataPath = configuration.derivedDataPath.map(path)

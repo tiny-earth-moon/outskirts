@@ -58,6 +58,7 @@ final class XcodebuildArgumentsTest: XCTestCase {
             "-scheme", scheme,
             "-parallelizeTargets",
             "-derivedDataPath", derivedDataPath,
+            "-enableCodeCoverage", "NO",
             "-quiet",
             "build-for-testing",
             "CODE_SIGNING_ALLOWED=NO",
@@ -68,6 +69,31 @@ final class XcodebuildArgumentsTest: XCTestCase {
             "-destination", "generic/platform=iOS Simulator",
             "OTHER_SWIFT_FLAGS=-D A",
         ])
+    }
+
+    func testBuildKeepsTheCodeCoverageOptionOfTheUserOnly() throws {
+        let project = ProjectStub(path: "/tmp/App/App.xcodeproj")
+
+        for value in ["YES", "NO"] {
+            let arguments = ["-enableCodeCoverage", value, "-destination", "platform=macOS"]
+            let command = try xcodebuild.buildCommand(project: project, scheme: "A", allSchemes: ["A"], additionalArguments: arguments)
+
+            XCTAssertEqual(command.filter { $0 == "-enableCodeCoverage" }.count, 1, "xcodebuild refuses the option given twice")
+            XCTAssertEqual(Array(command.suffix(arguments.count)), arguments)
+        }
+    }
+
+    func testSupportedSDKsLeavesOutTheCodeCoverageOption() throws {
+        let shell = RecordingShellMock()
+        let xcodebuild = Xcodebuild(shell: shell, logger: Logger(quiet: true, verbose: false, colorMode: .never), cacheDirectory: TestCacheDirectory.path)
+        let arguments = ["-xcconfig", "CI.xcconfig", "-enableCodeCoverage", "YES", "-configuration", "Debug"]
+
+        _ = try xcodebuild.supportedSDKs(project: ProjectStub(path: "/tmp/App/App.xcodeproj"), scheme: "A", additionalArguments: arguments)
+
+        XCTAssertEqual(shell.showBuildSettingsCommands, [[
+            "xcodebuild", "-project", "/tmp/App/App.xcodeproj", "-scheme", "A", "-showBuildSettings", "-json",
+            "-xcconfig", "CI.xcconfig", "-configuration", "Debug",
+        ]])
     }
 
     func testSchemesPassesPathAndListArgumentsAsLiteralArguments() throws {

@@ -50,6 +50,9 @@ struct SwiftIndexStoreReader {
     struct ReferenceSites {
         var calleeUsrsByPosition: [LocalizedStringCalleePosition: Set<String>] = [:]
         var metalFunctionDescriptorNameLocations: Set<Location> = []
+        /// With `report_test_only`, the locations of the explicit references of a file outside the test targets, in any
+        /// language, which tell the `#if` clauses the build compiled.
+        var explicitReferenceLocations: Set<Location> = []
         /// Whether a record of the file was read, so that a position without a reference is known to have none.
         var hasRecords = false
     }
@@ -72,6 +75,7 @@ struct SwiftIndexStoreReader {
         var records = Records()
         let collectCalleeUsrs = !configuration.disableUnusedLocalizedStringAnalysis
         let collectMetalDescriptorNames = configuration.detectUnusedMetalFunctions
+        let collectExplicitReferences = configuration.reportTestOnly && !sourceFile.isTestFile
 
         for unit in units {
             for recordName in unit.unit.recordNames {
@@ -86,6 +90,13 @@ struct SwiftIndexStoreReader {
                        let location = self.transformLocation(occurrence.location)
                     {
                         records.referenceSites.metalFunctionDescriptorNameLocations.insert(location)
+                    }
+
+                    if collectExplicitReferences, occurrence.roles.contains(.reference),
+                       !occurrence.roles.contains(.implicit),
+                       let location = self.transformLocation(occurrence.location)
+                    {
+                        records.referenceSites.explicitReferenceLocations.insert(location)
                     }
 
                     guard Self.shouldProcessOccurrence(occurrence),

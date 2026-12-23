@@ -137,13 +137,14 @@ final class ConfigurationMigrationTest: XCTestCase {
     }
 
     func testFileInASubdirectoryHasItsRelativePathsAndGlobsRewritten() throws {
-        try write("project: App.xcodeproj\nretain_files: [Generated/**, \"**/*.pb.swift\"]\nbaseline: /tmp/baseline.json\n", to: "config/outskirts.yml")
+        try write("project: App.xcodeproj\ninclude_local_packages: ../Shared\nretain_files: [Generated/**, \"**/*.pb.swift\"]\nbaseline: /tmp/baseline.json\n", to: "config/outskirts.yml")
 
         let migrated = try FilePath(directory.path).chdirReturning { try Configuration.migratedToV2(file: "config/outskirts.yml") }
 
         guard case let .migrated(yaml) = migrated else { return XCTFail("\(migrated)") }
 
         XCTAssertTrue(yaml.contains("  path: ../App.xcodeproj\n"), yaml)
+        XCTAssertTrue(yaml.contains("  include_local_packages:\n  - ../../Shared\n"), yaml)
         XCTAssertTrue(yaml.contains("  - ../Generated/**\n  - '**/*.pb.swift'\n"), yaml)
         XCTAssertTrue(yaml.contains("  path: /tmp/baseline.json\n"), yaml)
     }

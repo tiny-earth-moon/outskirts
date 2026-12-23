@@ -63,6 +63,14 @@ public extension FilePath {
         return FilePath(root: nil, newComponents)
     }
 
+    /// The path with its symbolic links resolved, or `nil` when it does not exist or cannot be read.
+    func resolvingSymlinks() -> FilePath? {
+        guard let resolved = realpath(string, nil) else { return nil }
+
+        defer { free(resolved) }
+        return FilePath(String(cString: resolved))
+    }
+
     // MARK: - Private
 
     @usableFromInline internal static var fileManager: FileManager {

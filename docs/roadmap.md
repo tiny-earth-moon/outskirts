@@ -12,6 +12,7 @@ Issues carry a priority label, from `P1` (first) to `P3`.
 
 Recent releases, newest first:
 
+- **3.35.0** (2026-12-23): Xcode projects built without code coverage, so that mixed schemes no longer recompile at every scan; local packages outside the scanned Swift package left out, unless listed in `include_local_packages`; no crash on deeply nested code; more complete `--report-test-only`.
 - **3.34.5** (2026-12-21): builds with Homebrew under Xcode 27.3; ships the changes of 3.34.4, which was not tagged.
 - **3.34.4** (2026-12-21, not tagged): more unused code reported: types kept alive only by their protocol witnesses or a constrained extension's `where` clause, enum cases behind a typealias, removable sole initializers.
 - **3.34.3** (2026-12-18): App Intents String Catalog keys with interpolated parameters; path globs fixed for some file names; no dependency on a fork left.
@@ -51,26 +52,35 @@ Recent releases, newest first:
 
 ## Compatibility
 
-- 3.x releases only add: every new behaviour is opt-in, and defaults change in 4.0 only.
+- 3.x releases only add: every new behaviour is opt-in, and defaults change in 4.0 only. One exception, to fix false positives: since 3.35.0, a scan of a Swift package leaves out its [local packages outside its directory](getting-started.md#local-packages).
 - The Periphery 3.8 command line, configuration keys, comment commands, output formats and exit codes keep working throughout 3.x.
 - A deprecated option warns for at least one minor release before it is removed, and removal waits for a major release.
-- The command that migrates the configuration and baselines is planned for a 3.x release, before 4.0. After 4.0 ships, 3.x is planned to stay on a maintenance branch with toolchain and crash fixes for at least three months, longer if usage calls for it.
+- [`config migrate`](configuration.md#migrating-a-file-to-the-format-2) and [`baseline migrate`](baselines.md#version-3-and-baseline-migrate), which migrate the configuration and baselines, are available. After 4.0 ships, 3.x is planned to stay on a maintenance branch with toolchain and crash fixes for at least three months, longer if usage calls for it.
+
+## Available before 4.0
+
+What 4.0 plans to turn on or build on can already be tried, each one opt-in. The previews may change before 4.0:
+
+- **Every variant** (preview, 3.28.0): [scan all platform and configuration variants together](troubleshooting.md#every-variant-40-preview).
+- **Exit codes v2** (3.30.0): [`--exit-codes v2`](getting-started.md#exit-codes-v2) tells results from failures.
+- **`json-v2`** (3.31.0): a [versioned report format](output-formats.md#json-v2) with relative paths.
+- **Baseline v3** (3.31.0): keyed by result id, with [`baseline migrate`](baselines.md#version-3-and-baseline-migrate).
+- **Configuration format 2** (preview, 3.33.0): [`version: 2`](configuration.md#format-2-40-preview), with [`config migrate`](configuration.md#migrating-a-file-to-the-format-2).
+- **Unused imports** (preview, 3.34.0): [`fix --kind imports`](fix.md#unused-imports-40-preview) removes them.
+- **All of 4.0 at once** (preview, 3.34.0): [`--preview 4.0`](migrating-to-4.0.md#try-all-of-40-at-once) turns on every variant, exit codes v2 and baseline v3.
 
 ## Next
 
 In order, each one opt-in (planned, and may change):
 
-- **Act on results**: `fix` covers unused String Catalog keys since 3.23.0; removing unused imports is available as a preview, see [Unused imports (4.0 preview)](fix.md#unused-imports-40-preview), and may change; redundant `public` follows once every variant is scanned.
-- **Every variant**: available as a preview since 3.28.0, see [Every variant (4.0 preview)](troubleshooting.md#every-variant-40-preview). It scans the union of platform and configuration variants as an opt-in, the prerequisite for removing unused imports and declarations with `fix`.
-- **New formats, opt-in in 3.x**: after exit codes v2 (`--exit-codes v2`, since 3.30.0), a distinct `json-v2` format with relative paths, baseline v3 with a `baseline migrate` command, and configuration v2. The migration of baselines is planned for a 3.x release before 4.0.
-- **Trying 4.0 at once**: `--preview 4.0` turns on every variant, exit codes v2 and baseline v3 for the settings you do not give, and refuses the options removed in 4.0; planned for the next release, see [Migrating to 4.0](migrating-to-4.0.md#try-all-of-40-at-once).
-- **Notice release**: one last 3.x minor planned to carry deprecation warnings (shown even with `--quiet`) and a call for feedback on `every_variant`.
+- **Feedback on the previews**, `every_variant` first, as asked by 3.32.0, the notice release.
+- **Act on results**: redundant `public` in `fix`, once every variant is scanned.
 - Opt-in analysis of enum cases only matched in patterns and never constructed.
 - Prebuilt binaries beyond macOS 27.
 
 ## Toward 4.0
 
-The 4.0 theme: what ships on any platform or configuration is used; everything else is reported with a stable id and can be removed safely. No date is set, and the list may change with feedback. 4.0 is planned no earlier than one full minor release after the notice release and the feedback it gathers. Envisaged for 4.0 (see [Migrating to 4.0](migrating-to-4.0.md) for what to do now):
+The 4.0 theme: what ships on any platform or configuration is used; everything else is reported with a stable id and can be removed safely. No date is set, and the list may change with feedback. 4.0 is planned no earlier than one full minor release after 3.32.0, the notice release, and the feedback it gathers. Envisaged for 4.0 (see [Migrating to 4.0](migrating-to-4.0.md) for what to do now):
 
 - `every_variant` on by default, scanning Debug only; Release on request. For Swift packages, retention by platform name stays until the platforms of the manifest are built.
 - Distinct, documented exit codes for results and for failures by default: exit codes v2, opt-in since 3.30.0.
@@ -78,8 +88,8 @@ The 4.0 theme: what ships on any platform or configuration is used; everything e
 - Swift 6.2 as the minimum toolchain.
 - Cleanup: remove `external_encodable_protocols`, the hidden `--no-color` flag and the Bazel shims, and a quieter index store mode.
 
-Planned to stay unchanged in 4.0: the `json` format and the paths of the existing formats (the distinct `json-v2` format arrives in 3.x as an opt-in), and the CI fingerprints (SARIF, GitLab, Code Climate); a stable `id` field is added.
+Planned to stay unchanged in 4.0: the `json` format and the paths of the existing formats, and the CI fingerprints (SARIF, GitLab, Code Climate); a stable `id` field is added, which `sarif`, `gitlab-codequality`, `codeclimate` and the distinct opt-in `json-v2` format already carry since 3.31.0.
 
 After 4.0, `fix` of unused declarations is planned as an opt-in in a 4.x release (4.1), with a mandatory verification rebuild.
 
-Ideas and requests are welcome as [issues](https://github.com/tiny-earth-moon/outskirts/issues).
+Ideas and requests are welcome in [Discussions](https://github.com/tiny-earth-moon/outskirts/discussions/categories/ideas), and bugs as [issues](https://github.com/tiny-earth-moon/outskirts/issues).

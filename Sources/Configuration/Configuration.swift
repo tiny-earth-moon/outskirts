@@ -224,6 +224,9 @@ public final class Configuration {
     @Setting(key: "json_package_manifest_path", defaultValue: nil, convert: SettingConverter.filePath)
     public var jsonPackageManifestPath: FilePath?
 
+    @Setting(key: "include_local_packages", defaultValue: [], convert: SettingConverter.filePathList)
+    public var includeLocalPackages: [FilePath]
+
     @Setting(key: "cache_max_age_days", defaultValue: 14)
     public var cacheMaxAgeDays: Int
 
@@ -357,7 +360,7 @@ public final class Configuration {
         $externalEncodableProtocols, $externalCodableProtocols, $externalTestCaseClasses, $verbose, $quiet, $color,
         $disableUpdateCheck, $strict, $exitCodes, $indexStorePath, $derivedDataPath,
         $skipBuild, $skipSchemesValidation, $cleanBuild, $strictIndex, $strictIndexCoverage, $everyVariant, $variantPlatforms, $variantConfigurations, $variantConditions, $variantTriples, $indexBuiltFrom, $cacheMaxAgeDays, $cacheMaxSizeGB, $buildArguments, $xcodeListArguments, $relativeResults, $relativeResultsBase, $changedSince, $changedLines,
-        $jsonPackageManifestPath, $retainCodableProperties, $retainEncodableProperties, $retainEquatableProperties,
+        $jsonPackageManifestPath, $includeLocalPackages, $retainCodableProperties, $retainEncodableProperties, $retainEquatableProperties,
         $retainHashableProperties, $baseline, $writeBaseline, $pruneBaseline, $strictBaseline, $baselineFormat,
         $writeResults, $skipStdoutResults, $genericProjectConfig,
         $retainSynthesizedUses, $retainAttributes, $detectUnusedAssetCatalogColors, $detectUnusedAssetCatalogImages,

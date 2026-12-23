@@ -209,6 +209,13 @@ final class CommandLinePrecedenceTest: XCTestCase {
         XCTAssertEqual(configuration.reportExclude, [.pattern("**/Mocks/**")])
     }
 
+    func testIncludedLocalPackagesOnTheCommandLineReplaceTheOnesOfTheFile() throws {
+        let file = "include_local_packages: ../Shared"
+
+        XCTAssertEqual(try merge([], file: file).includeLocalPackages, ["../Shared"])
+        XCTAssertEqual(try merge(["--include-local-packages", "../Kit", "/abs/Core"], file: file).includeLocalPackages, ["../Kit", "/abs/Core"])
+    }
+
     func testVariantListsOnTheCommandLineReplaceTheOnesOfTheFile() throws {
         let configuration = try merge(
             ["--variant-platforms", "macOS", "iOS", "--variant-configurations", "all", "--variant-conditions", "BETA", "--variant-triples", "x86_64-unknown-linux-gnu"],
