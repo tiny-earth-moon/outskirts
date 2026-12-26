@@ -187,28 +187,35 @@ public enum SPM {
         public func load() throws -> PackageDescription {
             logger.contextualized(with: "spm:package").debug("Loading \(path)")
 
-            let jsonData: Data
-            let source: String
-
             if packagePathArguments.isEmpty, let path = configuration.jsonPackageManifestPath {
-                jsonData = try Data(contentsOf: path.url)
-                source = "package manifest \(path.string)"
-            } else {
-                let jsonString = try shell.exec(["swift", "package"] + packagePathArguments + ["describe", "--type", "json"])
-
-                guard let data = jsonString.data(using: .utf8) else {
-                    throw PeripheryError.packageError(message: "Failed to read swift package description.")
-                }
-
-                jsonData = data
-                source = "output of 'swift package describe'"
+                return try Self.decodeDescription(Data(contentsOf: path.url), source: "package manifest \(path.string)")
             }
 
+            return try Self.describe(arguments: packagePathArguments, shell: shell)
+        }
+
+        /// The description of a package the scan does not build with SwiftPM: `swift package describe` creates the scratch
+        /// path, by default a `.build` directory in the package.
+        static func describe(packagePath: FilePath, scratchPath: FilePath, shell: Shell) throws -> PackageDescription {
+            try describe(arguments: ["--package-path", packagePath.string, "--scratch-path", scratchPath.string], shell: shell)
+        }
+
+        private static func describe(arguments: [String], shell: Shell) throws -> PackageDescription {
+            let output = try shell.exec(["swift", "package"] + arguments + ["describe", "--type", "json"])
+
+            guard let data = output.data(using: .utf8) else {
+                throw PeripheryError.packageError(message: "Failed to read swift package description.")
+            }
+
+            return try decodeDescription(data, source: "output of 'swift package describe'")
+        }
+
+        private static func decodeDescription(_ data: Data, source: String) throws -> PackageDescription {
             let decoder = JSONDecoder()
             decoder.keyDecodingStrategy = .convertFromSnakeCase
 
             do {
-                return try decoder.decode(PackageDescription.self, from: jsonData)
+                return try decoder.decode(PackageDescription.self, from: data)
             } catch let error as DecodingError {
                 throw PeripheryError.packageError(message: "Invalid \(source): \(error.readableReason())")
             }
@@ -216,7 +223,7 @@ public enum SPM {
     }
 }
 
-public struct PackageDescription: Decodable {
+public struct PackageDescription: Decodable, Sendable {
     public let name: String?
     public let targets: [Target]
     let dependencies: [PackageDependency]?
@@ -227,13 +234,20 @@ public struct PackageDescription: Decodable {
     var mayHaveLocalPackages: Bool {
         dependencies?.contains { $0.type == "fileSystem" } ?? true
     }
+
+    /// The directories of the local packages the package depends on itself, given by `.package(path:)`.
+    var localPackagePaths: [FilePath] {
+        (dependencies ?? []).filter { $0.type == "fileSystem" }.compactMap(\.path).map { FilePath($0).lexicallyNormalized() }
+    }
 }
 
-struct PackageDependency: Decodable {
+struct PackageDependency: Decodable, Sendable {
     let type: String?
+    /// The directory of a `fileSystem` dependency.
+    let path: String?
 }
 
-public struct Target: Decodable {
+public struct Target: Decodable, Sendable {
     public let name: String
     public let c99name: String?
     public let type: String
@@ -252,6 +266,6 @@ public struct Target: Decodable {
     }
 }
 
-public struct Resource: Decodable {
+public struct Resource: Decodable, Sendable {
     public let path: String
 }

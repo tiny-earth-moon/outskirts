@@ -135,6 +135,24 @@ final class UIKitProjectTest: XcodeSourceGraphTestCase {
         assertNotReferenced(.struct("LocalPackageUnusedType"))
     }
 
+    func testRetainsXibReferencedMembersOfLocalPackages() {
+        // The second package is a dependency of the first, which the project does not reference itself.
+        for name in ["LocalPackageXibView", "LocalPackageDependencyXibView"] {
+            assertReferenced(.class(name)) {
+                self.assertReferenced(.varInstance("button"))
+                self.assertReferenced(.functionMethodInstance("click(_:)"))
+                // Unreferenced - not connected in XIB
+                self.assertNotReferenced(.varInstance("unusedOutlet"))
+                self.assertNotReferenced(.functionMethodInstance("unusedAction(_:)"))
+            }
+        }
+    }
+
+    func testRetainsCoreDataClassesOfLocalPackages() {
+        assertReferenced(.class("LocalPackageEntity"))
+        assertNotReferenced(.class("LocalPackageUnusedEntity"))
+    }
+
     func testLocalizedStrings() {
         assertReferenced(.localizedString("used_string_key"))
         assertReferenced(.localizedString("another_used_key"))

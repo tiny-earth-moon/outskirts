@@ -8,9 +8,12 @@ let package = Package(
             name: "LocalPackageTarget",
             targets: ["LocalPackageTarget"])
     ],
+    dependencies: [
+        .package(path: "../LocalPackageDependency")
+    ],
     targets: [
         .target(
             name: "LocalPackageTarget",
-            dependencies: [])
+            dependencies: ["LocalPackageDependency"])
     ]
 )

@@ -1,3 +1,11 @@
+## 3.35.1 (2026-12-26)
+
+3.35.1 fixes false positives in Xcode projects that have local Swift packages with Interface Builder files or Core Data models. Other projects get the same results as with 3.35.0.
+
+##### Bug Fixes
+
+- Xcode projects: the XIBs, storyboards, Core Data models and mapping models of local Swift packages are now read, with those of the local packages they depend on, so the outlets, actions and classes used only from these files are no longer reported as unused. Baseline entries for these results become stale: `--strict-baseline` reports them and `--prune-baseline` removes them. The scan runs `swift package describe` once per local package and warns about a package it cannot read. A package referenced only from a workspace, or added as a plain folder reference, is still not covered ([#440](https://github.com/tiny-earth-moon/outskirts/issues/440)).
+
 ## 3.35.0 (2026-12-23)
 
 3.35.0 scans some Xcode projects much faster, and changes a default for Swift packages: local packages outside the directory of the scanned package are no longer analyzed. Results of Xcode projects are unchanged, except with `--report-test-only`, which reports more.

@@ -20,11 +20,11 @@ let retentionFixturesExcludedOnLinux: [String] = []
 let knownSwiftBugsFixturesExcludedOnLinux: [String] = []
 #endif
 
-// `@c`, `@section` and `@used` need Swift 6.2; their tests are macOS-only.
-#if compiler(>=6.2)
-let linkageFixturesNeedingSwift62: [String] = []
+// `@c`, `@section` and `@used` need Swift 6.3; their tests are macOS-only.
+#if compiler(>=6.3)
+let linkageFixturesNeedingSwift63: [String] = []
 #else
-let linkageFixturesNeedingSwift62 = [
+let linkageFixturesNeedingSwift63 = [
     "testRetainsCFunction.swift",
     "testRetainsSectionGlobal.swift",
     "testRetainsUsedGlobal.swift",
@@ -138,7 +138,7 @@ var targets: [PackageDescription.Target] = [
     ),
     .target(
         name: "LinkageRetentionFixtures",
-        exclude: linkageFixturesNeedingSwift62,
+        exclude: linkageFixturesNeedingSwift63,
         swiftSettings: [
             .unsafeFlags(["-enable-experimental-feature", "Extern"]) // For the @_extern(c) declarations.
         ]

@@ -484,7 +484,7 @@ extension SPMProjectDriver: ProjectDriver {
         }
     }
 
-    private func projectFiles(of kind: ProjectFileKind, from description: PackageDescription) -> Set<FilePath> {
+    func projectFiles(of kind: ProjectFileKind, from description: PackageDescription) -> Set<FilePath> {
         Set(projectFileModules(of: kind, from: description).keys)
     }
 

@@ -410,9 +410,10 @@
             let scannedTargets = Self.scannedTargets(of: targets.subtracting(excludedTargets), excluding: [], relativeTo: project.sourceRoot)
             let expectedSourceFiles = scannedTargets.mapValues(\.swiftSourceFiles)
             let infoPlistPaths = targets.flatMapSet { $0.files(kind: .infoPlist) }
-            let xibPaths = targets.flatMapSet { $0.files(kind: .interfaceBuilder) }
-            let xcDataModelPaths = targets.flatMapSet { $0.files(kind: .xcDataModel) }
-            let xcMappingModelPaths = targets.flatMapSet { $0.files(kind: .xcMappingModel) }
+            let packageResources = LocalPackageResources.collect(packagePaths: project.localPackagePaths, configuration: configuration, shell: xcodebuild.shell, logger: self.logger)
+            let xibPaths = targets.flatMapSet { $0.files(kind: .interfaceBuilder) }.union(packageResources.xibPaths)
+            let xcDataModelPaths = targets.flatMapSet { $0.files(kind: .xcDataModel) }.union(packageResources.xcDataModelPaths)
+            let xcMappingModelPaths = targets.flatMapSet { $0.files(kind: .xcMappingModel) }.union(packageResources.xcMappingModelPaths)
             let xcStringsPaths = targets.flatMapSet { $0.files(kind: .xcStrings) }
             let collector = SourceFileCollector(
                 indexStorePaths: indexStorePaths,

@@ -130,7 +130,7 @@ final class ConfigCheckCommandTest: XCTestCase {
             let output = try check(["--check-project"])
 
             XCTAssertEqual(output.status, 1)
-            XCTAssertTrue(output.stderr.contains("error: 'schemes' names the scheme 'UIKitProjct', which the project does not have (did you mean 'UIKitProject'?). Existing schemes: 'LocalPackageTarget', 'NotificationServiceExtension', 'Scheme With Spaces', 'UIKitProject'."), output.stderr)
+            XCTAssertTrue(output.stderr.contains("error: 'schemes' names the scheme 'UIKitProjct', which the project does not have (did you mean 'UIKitProject'?). Existing schemes: 'LocalPackageDependency', 'LocalPackageTarget', 'NotificationServiceExtension', 'Scheme With Spaces', 'UIKitProject'."), output.stderr)
             XCTAssertTrue(output.stderr.contains("'exclude_targets' names the target 'Missing'"), output.stderr)
             XCTAssertTrue(output.stderr.contains("'variant_configurations' names the build configuration 'Staging'"), output.stderr)
             XCTAssertTrue(output.stderr.contains("3 problems found"), output.stderr)

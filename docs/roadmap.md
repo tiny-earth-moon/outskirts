@@ -12,6 +12,7 @@ Issues carry a priority label, from `P1` (first) to `P3`.
 
 Recent releases, newest first:
 
+- **3.35.1** (2026-12-26): Interface Builder files and Core Data models of the local Swift packages of an Xcode project read, so that code used only from them is no longer reported.
 - **3.35.0** (2026-12-23): Xcode projects built without code coverage, so that mixed schemes no longer recompile at every scan; local packages outside the scanned Swift package left out, unless listed in `include_local_packages`; no crash on deeply nested code; more complete `--report-test-only`.
 - **3.34.5** (2026-12-21): builds with Homebrew under Xcode 27.3; ships the changes of 3.34.4, which was not tagged.
 - **3.34.4** (2026-12-21, not tagged): more unused code reported: types kept alive only by their protocol witnesses or a constrained extension's `where` clause, enum cases behind a typealias, removable sole initializers.
