@@ -197,6 +197,8 @@ struct Payload: Encodable {
 
 If `Codable` conformance is declared by a protocol in an external module not scanned by outskirts, identify the protocols as `Codable` with `--external-codable-protocols "ExternalProtocol"`; the properties and `CodingKey` enums of conforming types are then retained. `--external-encodable-protocols` (`external_encodable_protocols`), which has the same effect, is deprecated and will be removed in 4.0.
 
+The synthesized code also calls the overloads of `decode(_:forKey:)`, `decodeIfPresent(_:forKey:)`, `encode(_:forKey:)` and `encodeIfPresent(_:forKey:)` that your extensions add to `KeyedDecodingContainer`, `KeyedEncodingContainer` and their protocols. outskirts keeps these overloads, without any option, as long as a type that is used has a synthesized `init(from:)` or `encode(to:)`. It does not know which overload each property selects, so an overload that no property needs is not reported in that case.
+
 ## Equatable and Hashable
 
 Swift synthesizes additional code for `Equatable` and `Hashable` types that is not visible to outskirts and can result in false positives for properties not directly referenced from non-synthesized code. If your project contains many such types, retain all properties on `Equatable` types with [`--retain-equatable-properties`](options.md), or all properties on `Hashable` types with [`--retain-hashable-properties`](options.md). The `Equatable` option also retains properties on `Hashable` types, because `Hashable` refines `Equatable`; likewise for `Comparable` types and for types conforming to a protocol of the project that refines `Equatable` or `Hashable`.

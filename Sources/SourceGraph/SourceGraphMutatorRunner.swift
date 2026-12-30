@@ -29,6 +29,8 @@ public final class SourceGraphMutatorRunner {
         // It must also come after ExtensionReferenceBuilder as some types may declare conformance
         // to Codable in an extension.
         CodingKeyEnumReferenceBuilder.self,
+        // Must come after ExtensionReferenceBuilder and before ProtocolConformanceReferenceBuilder, for the same reasons.
+        CodableContainerOverloadReferenceBuilder.self,
         ProtobufAPIVersionCheckRetainer.self,
         ProtocolExtensionReferenceBuilder.self,
         ProtocolConformanceReferenceBuilder.self,

@@ -1,3 +1,11 @@
+## 3.35.2 (2026-12-30)
+
+3.35.2 fixes false positives on the overloads of `decode(_:forKey:)` and `encode(_:forKey:)` that only synthesized `Codable` code calls. Projects without such overloads get the same results as with 3.35.1.
+
+##### Bug Fixes
+
+- The overloads of `decode(_:forKey:)`, `decodeIfPresent(_:forKey:)`, `encode(_:forKey:)` and `encodeIfPresent(_:forKey:)` that a project adds to `KeyedDecodingContainer`, `KeyedEncodingContainer` or their protocols are no longer reported as unused when a type that is used has a synthesized `init(from:)` or `encode(to:)`, which can call them. outskirts does not know which overload each property selects, so in that case an overload that no property needs is not reported either. The unused parameters of these overloads can now be reported. Baseline entries for these overloads become stale: `--strict-baseline` reports them and `--prune-baseline` removes them ([#441](https://github.com/tiny-earth-moon/outskirts/issues/441)).
+
 ## 3.35.1 (2026-12-26)
 
 3.35.1 fixes false positives in Xcode projects that have local Swift packages with Interface Builder files or Core Data models. Other projects get the same results as with 3.35.0.

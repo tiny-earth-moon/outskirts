@@ -650,6 +650,16 @@ public final class SourceGraph {
         conforms(decl, to: ["Encodable"] + configuration.externalEncodableProtocols + configuration.externalCodableProtocols)
     }
 
+    /// Whether the type conforms to `Decodable`, directly or through `Codable`.
+    func supportsDecoding(_ decl: Declaration) -> Bool {
+        conforms(decl, to: ["Codable", "Decodable"] + configuration.externalCodableProtocols)
+    }
+
+    /// Whether the type conforms to `Encodable`, directly or through `Codable`.
+    func supportsEncoding(_ decl: Declaration) -> Bool {
+        conforms(decl, to: ["Codable", "Encodable"] + configuration.externalEncodableProtocols + configuration.externalCodableProtocols)
+    }
+
     func isEquatable(_ decl: Declaration) -> Bool {
         conforms(decl, to: ["Equatable", "Hashable", "Comparable"])
     }
